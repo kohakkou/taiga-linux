@@ -17,6 +17,9 @@ GCC 16 (`gcc-toolset-16`). **Não gere o AppImage com o Qt do sistema:** no Cach
 são compiladas para Zen 4 e causariam `SIGILL` (instrução ilegal) em outras CPUs, e a glibc do
 sistema é nova demais para outras distros.
 
+Os objetos compilados ficam no volume `taiga-appimage-ccache`, e o próximo build só recompila o que
+mudou. Para começar do zero: `podman volume rm taiga-appimage-ccache`.
+
 ## Requisitos para rodar
 
 - Linux x86-64 com glibc 2.34 ou mais nova: Ubuntu 22.04+, Debian 12+, Linux Mint 21+, Fedora 35+,
