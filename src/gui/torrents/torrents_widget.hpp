@@ -19,6 +19,7 @@
 #pragma once
 
 #include <QLabel>
+#include <QTimer>
 #include <QTreeView>
 #include <vector>
 
@@ -49,6 +50,7 @@ private:
   void downloadNewEpisodes();
   void downloadSelected() const;
   void onTorrentsChanged();
+  void reexamine();
 
   std::vector<track::torrents::Torrent> selectedTorrents() const;
   void showStatus(const QString& text, bool busy = false);
@@ -57,6 +59,8 @@ private:
   TorrentProxyModel* proxyModel_ = nullptr;
   QTreeView* view_ = nullptr;
   QLabel* statusLabel_ = nullptr;
+  QTimer* reexamineTimer_ = nullptr;
+  bool busy_ = false;
 };
 
 }  // namespace gui

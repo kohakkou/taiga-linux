@@ -36,6 +36,7 @@
 #include "gui/models/torrent_model.hpp"
 #include "gui/utils/theme.hpp"
 #include "media/anime_db.hpp"
+#include "taiga/settings_store.hpp"
 #include "track/settings.hpp"
 #include "track/torrent.hpp"
 #include "track/torrent_feed.hpp"
@@ -57,7 +58,8 @@ TorrentsWidget::TorrentsWidget(QWidget* parent)
       model_(new TorrentModel(this)),
       proxyModel_(new TorrentProxyModel(this)),
       view_(new QTreeView(this)),
-      statusLabel_(new QLabel(this)) {
+      statusLabel_(new QLabel(this)),
+      reexamineTimer_(new QTimer(this)) {
   proxyModel_->setSourceModel(model_);
   proxyModel_->sort(TorrentModel::ColumnReleased, Qt::SortOrder::DescendingOrder);
 
@@ -105,13 +107,14 @@ TorrentsWidget::TorrentsWidget(QWidget* parent)
             showStatus(tr("Cannot download \"%1\": %2").arg(title, message));
           });
 
-  // Watching an episode changes which ones are new
-  const auto reexamine = [this, feed] {
-    feed->reexamine();
-    model_->refresh();
-  };
-  connect(anime::db(), &anime::Database::entryUpdated, this, reexamine);
-  connect(anime::db(), &anime::Database::entryDeleted, this, reexamine);
+  // Watching an episode changes which ones are new. A list sync updates many entries at once, so
+  // they're examined together.
+  reexamineTimer_->setSingleShot(true);
+  connect(reexamineTimer_, &QTimer::timeout, this, &TorrentsWidget::reexamine);
+  const auto scheduleReexamine = [this] { reexamineTimer_->start(0); };
+  connect(anime::db(), &anime::Database::entryUpdated, this, scheduleReexamine);
+  connect(anime::db(), &anime::Database::entryDeleted, this, scheduleReexamine);
+  taiga::settingsStore()->observe(this, {track::settings::kTorrentResolution}, scheduleReexamine);
 
   connect(mainWindow()->searchBox(), &QLineEdit::returnPressed, this, [this] {
     if (!isVisible()) return;
@@ -218,6 +221,18 @@ void TorrentsWidget::onTorrentsChanged() {
              tr("%n new episode(s)", nullptr, static_cast<int>(newCount)));
 }
 
+void TorrentsWidget::reexamine() {
+  auto* feed = track::torrents::feed();
+  if (feed->torrents().empty()) return;
+
+  feed->reexamine();
+  if (busy_) {
+    model_->refresh();
+  } else {
+    onTorrentsChanged();
+  }
+}
+
 std::vector<Torrent> TorrentsWidget::selectedTorrents() const {
   std::vector<Torrent> torrents;
   for (const auto& index : view_->selectionModel()->selectedRows()) {
@@ -228,6 +243,7 @@ std::vector<Torrent> TorrentsWidget::selectedTorrents() const {
 
 void TorrentsWidget::showStatus(const QString& text, const bool busy) {
   statusLabel_->setText(text);
+  busy_ = busy;
 
   auto* statusBar = mainWindow()->statusBarController();
   if (busy) {
