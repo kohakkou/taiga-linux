@@ -18,26 +18,17 @@
 
 #include "base/rss.hpp"
 
-#include <QFile>
 #include <QTest>
-#include <string>
 
-namespace {
-
-std::string readFile(const char* name) {
-  QFile file{QString{TAIGA_TEST_DATA_DIR "/rss/"} + QString::fromLatin1(name)};
-  if (!file.open(QIODevice::ReadOnly)) return {};
-  return file.readAll().toStdString();
-}
-
-}  // namespace
+#include "base/file.hpp"
 
 class RssTest : public QObject {
   Q_OBJECT
 
 private slots:
   void items() {
-    const auto feed = rss::parse(readFile("items.xml"));
+    const auto feed =
+        rss::parse(base::readFile(TAIGA_TEST_DATA_DIR "/rss/items.xml").toStdString());
     if (!feed) QFAIL("Not parsed");
 
     QCOMPARE(feed->channel.title, "Feed");

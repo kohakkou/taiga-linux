@@ -24,6 +24,7 @@
 #include <QStandardPaths>
 #include <QTest>
 
+#include "base/file.hpp"
 #include "media/anime.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_list.hpp"
@@ -41,9 +42,7 @@ using track::torrents::Torrent;
 namespace {
 
 QByteArray nyaaFeed() {
-  QFile file{TAIGA_TEST_DATA_DIR "/rss/nyaa.xml"};
-  if (!file.open(QIODevice::ReadOnly)) return {};
-  return file.readAll();
+  return base::readFile(TAIGA_TEST_DATA_DIR "/rss/nyaa.xml").toUtf8();
 }
 
 }  // namespace
@@ -54,6 +53,13 @@ class TorrentFeedTest : public QObject {
 private slots:
   void initTestCase() {
     QVERIFY(dataFolder_.isValid());
+
+    // Written before the history is loaded for the first time
+    QFile history{dataFolder_.path() + u"/torrent_history.json"_s};
+    QVERIFY(history.open(QIODevice::WriteOnly));
+    history.write(R"(["[Group] Series - 01 [1080p].mkv"])");
+    history.close();
+
     taiga::setNetwork(&network_);
     sync::settings::setService("anilist");
 
@@ -115,13 +121,20 @@ private slots:
     QFETCH(const QByteArray, body);
 
     Feed feed{nullptr};
+    QSignalSpy finished{&feed, &Feed::checkFinished};
     QSignalSpy failed{&feed, &Feed::checkFailed};
+
+    network_.respond(200, nyaaFeed());
+    feed.check();
+    QVERIFY(finished.wait());
 
     network_.respond(status, body);
     feed.check();
 
+    // The torrents from the previous check are kept
     QVERIFY(failed.wait());
-    QVERIFY(feed.torrents().empty());
+    QCOMPARE(finished.size(), 1);
+    QCOMPARE(feed.torrents().size(), 2);
   }
 
   void invalidSource() {
@@ -245,6 +258,7 @@ private slots:
   }
 
   void historyIsKept() {
+    QVERIFY(track::torrents::history::contains("[Group] Series - 01 [1080p].mkv"));
     track::torrents::history::add("[Group] Series - 08 [1080p].mkv");
     QFile file{dataFolder_.path() + u"/torrent_history.json"_s};
     QVERIFY(file.open(QIODevice::ReadOnly));
