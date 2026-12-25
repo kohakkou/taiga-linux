@@ -60,10 +60,6 @@ const std::vector<Torrent>& Feed::torrents() const noexcept {
   return torrents_;
 }
 
-bool Feed::isChecking() const {
-  return !checkReply_.isNull();
-}
-
 void Feed::check() {
   checkUrl(QUrl{QString::fromStdString(settings::torrentSource())});
 }
@@ -80,13 +76,17 @@ QUrl Feed::searchUrl(const QString& title) {
 }
 
 void Feed::checkUrl(const QUrl& url) {
+  // Its reply is ignored from now on, even if this check fails
+  if (auto* reply = checkReply_.data()) {
+    checkReply_ = nullptr;
+    reply->abort();
+  }
+
   if (!url.isValid() || url.host().isEmpty() ||
       (url.scheme() != u"http" && url.scheme() != u"https")) {
     emit checkFailed(tr("Invalid feed address: %1").arg(url.toString()));
     return;
   }
-
-  if (checkReply_) checkReply_->abort();
 
   const auto request = makeRequest(url, "application/rss+xml, */*");
   auto* reply = taiga::network()->get(request);

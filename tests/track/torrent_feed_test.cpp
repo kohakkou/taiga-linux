@@ -150,6 +150,20 @@ private slots:
     QCOMPARE(finished.size(), 1);
   }
 
+  void invalidCheckReplacesOlder() {
+    Feed feed{nullptr};
+    const QSignalSpy finished{&feed, &Feed::checkFinished};
+    const QSignalSpy failed{&feed, &Feed::checkFailed};
+
+    network_.respond(200, nyaaFeed());
+    feed.check();
+    feed.checkUrl(QUrl{u"not an address"_s});
+
+    QCOMPARE(failed.size(), 1);
+    QTRY_VERIFY(!network_.hasPendingReplies());
+    QCOMPARE(finished.size(), 0);
+  }
+
   void searchUrl() {
     track::settings::setTorrentSearchUrl("https://nyaa.si/?page=rss&q=%title%");
     QCOMPARE(Feed::searchUrl(u"  Series:  Title & More "_s).toString(QUrl::FullyEncoded),

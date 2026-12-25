@@ -129,14 +129,7 @@ TorrentsWidget::TorrentsWidget(QWidget* parent)
   connect(view_, &QWidget::customContextMenuRequested, this, &TorrentsWidget::showContextMenu);
   connect(view_, &QTreeView::doubleClicked, this, &TorrentsWidget::downloadSelected);
 
-  // A search from the media menu may have started before this page existed
-  if (feed->isChecking()) {
-    showStatus(tr("Checking torrents..."), true);
-  } else if (feed->torrents().empty()) {
-    check();
-  } else {
-    onTorrentsChanged();
-  }
+  check();
 }
 
 void TorrentsWidget::initToolbar() {

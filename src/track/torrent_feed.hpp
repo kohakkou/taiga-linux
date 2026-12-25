@@ -30,8 +30,8 @@ class QNetworkReply;
 
 namespace track::torrents {
 
-// Checks a torrent feed and downloads its torrents. One request of each kind runs at a time:
-// a new check replaces the previous one.
+// Checks a torrent feed and downloads its torrents. A new check replaces the previous one, and
+// downloads run in parallel.
 class Feed final : public QObject {
   Q_OBJECT
   Q_DISABLE_COPY_MOVE(Feed)
@@ -40,7 +40,6 @@ public:
   explicit Feed(QObject* parent);
 
   const std::vector<Torrent>& torrents() const noexcept;
-  bool isChecking() const;
 
   // Checks the source in the settings for new torrents
   void check();
