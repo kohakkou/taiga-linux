@@ -213,6 +213,23 @@ private slots:
     QVERIFY(track::torrents::history::contains(torrent.title));
   }
 
+  void folderIsNotCreatedForUnknownClient() {
+    const auto downloads = dataFolder_.path() + u"/downloads"_s;
+    track::settings::setTorrentDownloadFolder(downloads.toStdString());
+    track::settings::setTorrentCreateSubfolder(true);
+
+    Torrent torrent;
+    torrent.title = "[Group] Series - 09 [1080p].mkv";
+    torrent.link = "magnet:?xt=urn:btih:DEF";
+    torrent.episode.setAnimeId(10);
+    Feed{nullptr}.download(torrent);
+
+    QVERIFY(track::torrents::history::contains(torrent.title));
+    QVERIFY(!QDir{downloads}.exists());
+    QVERIFY(!anime::db()->settings(10));
+    track::settings::setTorrentDownloadFolder({});
+  }
+
   void historyIsKept() {
     track::torrents::history::add("[Group] Series - 08 [1080p].mkv");
     QFile file{dataFolder_.path() + u"/torrent_history.json"_s};

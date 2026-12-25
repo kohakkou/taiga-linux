@@ -184,7 +184,11 @@ void Feed::onDownloadFinished(QNetworkReply* reply, const Torrent& torrent) {
 void Feed::openTorrent(const Torrent& torrent, const QString& target) {
   const auto title = QString::fromStdString(torrent.title);
 
-  if (!openInClient(target, downloadFolder(torrent))) {
+  // Asking for the folder may create it, so it's done only if the client would use it
+  const auto application = QString::fromStdString(settings::torrentApplication());
+  const auto folder = supportsFolder(application) ? downloadFolder(torrent) : QString{};
+
+  if (!openInClient(target, folder)) {
     emit downloadFailed(title, tr("Cannot open the BitTorrent client"));
     return;
   }

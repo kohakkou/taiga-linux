@@ -92,6 +92,8 @@ private slots:
     QTest::newRow("reserved") << "A: B? \"C\" <D>|*" << "A_ B_ _C_ _D___";
     QTest::newRow("control") << "A\tB" << "A_B";
     QTest::newRow("trailing period and space") << " Title. " << "Title";
+    QTest::newRow("space before trailing period") << "Title ." << "Title";
+    QTest::newRow("periods only") << "..." << "";
   }
 
   void toValidFileName() {
@@ -104,6 +106,16 @@ private slots:
     const auto name = track::torrents::toValidFileName(QString{300, u'あ'});
     QVERIFY(name.toUtf8().size() <= 200);
     QVERIFY(!name.isEmpty());
+
+    // The cut may leave a space at the end
+    QCOMPARE(track::torrents::toValidFileName(QString{199, u'a'} + u" b"_s), (QString{199, u'a'}));
+  }
+
+  void supportsFolder() {
+    QVERIFY(track::torrents::supportsFolder(u"/usr/bin/qbittorrent"_s));
+    QVERIFY(track::torrents::supportsFolder(u"aria2c"_s));
+    QVERIFY(!track::torrents::supportsFolder(u"/usr/bin/ktorrent"_s));
+    QVERIFY(!track::torrents::supportsFolder({}));
   }
 
   void animeFolder() {
@@ -135,6 +147,28 @@ private slots:
     const auto* settings = anime::db()->settings(20);
     QVERIFY(settings);
     QCOMPARE(settings->folder, expected.toStdString());
+  }
+
+  void subfolderKeepsAnimeFolder_data() {
+    QTest::addColumn<bool>("useAnimeFolder");
+    QTest::addColumn<QString>("folder");
+
+    QTest::newRow("missing folder") << true << dataFolder_.path() + u"/unmounted"_s;
+    QTest::newRow("anime folder is off") << false << makeFolder(u"anime10"_s);
+  }
+
+  void subfolderKeepsAnimeFolder() {
+    QFETCH(const bool, useAnimeFolder);
+    QFETCH(const QString, folder);
+
+    const auto downloads = makeFolder(u"kept"_s);
+    anime::db()->updateSettings(makeSettings(10, folder));
+    track::settings::setTorrentUseAnimeFolder(useAnimeFolder);
+    track::settings::setTorrentDownloadFolder(downloads.toStdString());
+    track::settings::setTorrentCreateSubfolder(true);
+
+    QCOMPARE(track::torrents::downloadFolder(makeTorrent(10)), downloads + u"/Series_ Title_"_s);
+    QCOMPARE(anime::db()->settings(10)->folder, folder.toStdString());
   }
 
   void subfolderOfUnknownAnime() {

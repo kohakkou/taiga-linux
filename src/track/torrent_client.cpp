@@ -23,6 +23,8 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QUrl>
+#include <algorithm>
+#include <array>
 
 #include "base/string.hpp"
 #include "media/anime_db.hpp"
@@ -57,6 +59,14 @@ ClientCommand clientCommand(const QString& application, const QString& target,
   return {.program = application, .arguments = arguments};
 }
 
+bool supportsFolder(const QString& application) {
+  static constexpr std::array<QStringView, 4> kClients{u"aria2c", u"deluge-console", u"qbittorrent",
+                                                       u"transmission-remote"};
+  const auto name = QFileInfo{application}.fileName().toLower();
+  return std::ranges::any_of(kClients,
+                             [&name](const QStringView client) { return name.startsWith(client); });
+}
+
 QString downloadFolder(const Torrent& torrent) {
   const auto id = torrent.episode.animeId();
 
@@ -76,15 +86,20 @@ QString downloadFolder(const Torrent& torrent) {
       anime ? anime::preferredTitle(*anime) : torrent.episode.element(anitomy::ElementKind::Title);
   if (title.empty()) return downloadFolder;
 
-  auto subfolder = QDir{downloadFolder}.filePath(toValidFileName(QString::fromStdString(title)));
+  const auto name = toValidFileName(QString::fromStdString(title));
+  if (name.isEmpty()) return downloadFolder;
+
+  auto subfolder = QDir{downloadFolder}.filePath(name);
   if (!QDir{}.mkpath(subfolder)) {
     qWarning() << "Cannot create folder:" << subfolder;
     return downloadFolder;
   }
 
-  // The new folder becomes the anime folder, so that the next episodes are saved there too
-  if (anime) {
-    auto animeSettings = anime::db()->settings(id) ? *anime::db()->settings(id) : anime::Settings{};
+  // The new folder becomes the anime folder, so that the next episodes are saved there too. A
+  // folder that was set before is kept, even if it's missing (e.g. on a drive that isn't mounted).
+  const auto* oldSettings = anime::db()->settings(id);
+  if (anime && (!oldSettings || oldSettings->folder.empty())) {
+    auto animeSettings = oldSettings ? *oldSettings : anime::Settings{};
     animeSettings.id = id;
     animeSettings.folder = subfolder.toStdString();
     anime::db()->updateSettings(animeSettings);
@@ -121,10 +136,10 @@ QString toValidFileName(QString name) {
     if (kInvalid.contains(c) || c.unicode() < 0x20) c = u'_';
   }
   name = name.trimmed();
-  // Windows doesn't allow trailing periods
-  while (name.endsWith(u'.')) name.chop(1);
   // Most file systems allow 255 bytes
   while (name.toUtf8().size() > 200) name.chop(1);
+  // Windows doesn't allow trailing periods and spaces
+  while (name.endsWith(u'.') || name.endsWith(u' ')) name.chop(1);
   return name;
 }
 
