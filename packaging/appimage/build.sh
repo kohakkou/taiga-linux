@@ -10,7 +10,7 @@ image=taiga-appimage-builder
 # Compiled objects, kept between builds. To start over: podman volume rm taiga-appimage-ccache
 cache=taiga-appimage-ccache
 
-if git -C "$root" submodule status | grep -q '^-'; then
+if grep -q '^-' <<<"$(git -C "$root" submodule status)"; then
   echo "Submodules are missing. Run: git submodule update --init" >&2
   exit 1
 fi

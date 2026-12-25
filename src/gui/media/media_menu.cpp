@@ -440,8 +440,9 @@ void MediaMenu::startNewRewatch() const {
 void MediaMenu::torrents() const {
   const auto& item = items_.front();
   const auto title = QString::fromStdString(anime::preferredTitle(item));
-  track::torrents::feed()->search(title);
+  // The page checks for new torrents when it's created, and the search replaces that check
   mainWindow()->navigateTo(MainWindowPage::Torrents);
+  track::torrents::feed()->search(title);
   mainWindow()->searchBox()->setText(title);
 }
 

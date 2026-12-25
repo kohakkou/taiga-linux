@@ -69,7 +69,6 @@ private slots:
     QTest::addColumn<Source>("source");
 
     QTest::newRow("nyaa") << "nyaa.si" << Source::NyaaSi;
-    QTest::newRow("case") << "NYAA.SI" << Source::NyaaSi;
     QTest::newRow("subdomain") << "feed.animetosho.org" << Source::AnimeTosho;
     QTest::newRow("subsplease") << "subsplease.org" << Source::SubsPlease;
     QTest::newRow("tokyotosho") << "www.tokyotosho.info" << Source::TokyoToshokan;
@@ -138,8 +137,6 @@ private slots:
     item.namespaceElements = {
         {"nyaa:size", "387.5 MiB"},
         {"nyaa:seeders", "7"},
-        {"nyaa:leechers", "1"},
-        {"nyaa:downloads", "26"},
     };
 
     const auto torrent = track::torrents::fromItem(item, Source::NyaaSi);
@@ -148,8 +145,6 @@ private slots:
     QCOMPARE(torrent.infoLink, "https://nyaa.si/view/1");
     QCOMPARE(torrent.size, std::uint64_t{406323200});
     QCOMPARE(torrent.seeders, 7);
-    QCOMPARE(torrent.leechers, 1);
-    QCOMPARE(torrent.downloads, 26);
     QVERIFY(torrent.magnetLink.empty());
   }
 
@@ -204,6 +199,18 @@ private slots:
     const auto torrent = track::torrents::fromItem(item, Source::Unknown);
     QCOMPARE(torrent.link, "magnet:?xt=urn:btih:ABC");
     QCOMPARE(torrent.magnetLink, "magnet:?xt=urn:btih:ABC");
+  }
+
+  void fromItemUnknownWithTorrentEnclosure() {
+    rss::Item item;
+    item.title = "Series - 04";
+    item.link = "https://example.com/view/1";
+    item.enclosure.url = "https://example.com/download/1.torrent";
+    item.enclosure.type = "application/x-bittorrent";
+
+    const auto torrent = track::torrents::fromItem(item, Source::Unknown);
+    QCOMPARE(torrent.link, "https://example.com/download/1.torrent");
+    QCOMPARE(torrent.infoLink, "https://example.com/view/1");
   }
 
   void examine_data() {
@@ -278,6 +285,7 @@ private slots:
         makeTorrent(u"[A] Series - 03 [1080p].mkv"_s, 100),
         makeTorrent(u"[A] Series (01-12) [1080p] [Batch]"_s, 100),
         makeTorrent(u"[A] Movie [1080p].mkv"_s),
+        makeTorrent(u"[B] Movie - 01 [1080p].mkv"_s),
     };
     track::torrents::examine(torrents);
 
@@ -287,6 +295,21 @@ private slots:
     QCOMPARE(selected.at(0).title, "[B] Series - 04 [1080p].mkv");
     QCOMPARE(selected.at(1).title, "[A] Series - 05 [1080p].mkv");
     QCOMPARE(selected.at(2).title, "[A] Movie [1080p].mkv");
+  }
+
+  void selectNewEpisodesDownloadedFromAnotherGroup() {
+    std::vector<Torrent> torrents{
+        makeTorrent(u"[A] Series - 07 [1080p].mkv"_s),
+        makeTorrent(u"[B] Series - 07 [1080p].mkv"_s),
+        makeTorrent(u"[B] Series - 08 [1080p].mkv"_s),
+    };
+    track::torrents::history::add(torrents.front().title);
+    track::torrents::examine(torrents);
+
+    const auto selected = track::torrents::selectNewEpisodes(torrents);
+
+    QCOMPARE(selected.size(), 1);
+    QCOMPARE(selected.front().title, "[B] Series - 08 [1080p].mkv");
   }
 
   void downloadLink() {

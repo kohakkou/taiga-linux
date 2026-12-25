@@ -24,6 +24,7 @@
 #include <QStandardPaths>
 #include <QTest>
 
+#include "base/file.hpp"
 #include "media/anime.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_list.hpp"
@@ -41,9 +42,7 @@ using track::torrents::Torrent;
 namespace {
 
 QByteArray nyaaFeed() {
-  QFile file{TAIGA_TEST_DATA_DIR "/rss/nyaa.xml"};
-  if (!file.open(QIODevice::ReadOnly)) return {};
-  return file.readAll();
+  return base::readFile(TAIGA_TEST_DATA_DIR "/rss/nyaa.xml").toUtf8();
 }
 
 }  // namespace
@@ -54,6 +53,13 @@ class TorrentFeedTest : public QObject {
 private slots:
   void initTestCase() {
     QVERIFY(dataFolder_.isValid());
+
+    // Written before the history is loaded for the first time
+    QFile history{dataFolder_.path() + u"/torrent_history.json"_s};
+    QVERIFY(history.open(QIODevice::WriteOnly));
+    history.write(R"(["[Group] Series - 01 [1080p].mkv"])");
+    history.close();
+
     taiga::setNetwork(&network_);
     sync::settings::setService("anilist");
 
@@ -115,13 +121,20 @@ private slots:
     QFETCH(const QByteArray, body);
 
     Feed feed{nullptr};
+    QSignalSpy finished{&feed, &Feed::checkFinished};
     QSignalSpy failed{&feed, &Feed::checkFailed};
+
+    network_.respond(200, nyaaFeed());
+    feed.check();
+    QVERIFY(finished.wait());
 
     network_.respond(status, body);
     feed.check();
 
+    // The torrents from the previous check are kept
     QVERIFY(failed.wait());
-    QVERIFY(feed.torrents().empty());
+    QCOMPARE(finished.size(), 1);
+    QCOMPARE(feed.torrents().size(), 2);
   }
 
   void invalidSource() {
@@ -148,6 +161,20 @@ private slots:
     QVERIFY(finished.wait());
     QTRY_VERIFY(!network_.hasPendingReplies());
     QCOMPARE(finished.size(), 1);
+  }
+
+  void invalidCheckReplacesOlder() {
+    Feed feed{nullptr};
+    const QSignalSpy finished{&feed, &Feed::checkFinished};
+    const QSignalSpy failed{&feed, &Feed::checkFailed};
+
+    network_.respond(200, nyaaFeed());
+    feed.check();
+    feed.checkUrl(QUrl{u"not an address"_s});
+
+    QCOMPARE(failed.size(), 1);
+    QTRY_VERIFY(!network_.hasPendingReplies());
+    QCOMPARE(finished.size(), 0);
   }
 
   void searchUrl() {
@@ -213,7 +240,25 @@ private slots:
     QVERIFY(track::torrents::history::contains(torrent.title));
   }
 
+  void folderIsNotCreatedForUnknownClient() {
+    const auto downloads = dataFolder_.path() + u"/downloads"_s;
+    track::settings::setTorrentDownloadFolder(downloads.toStdString());
+    track::settings::setTorrentCreateSubfolder(true);
+
+    Torrent torrent;
+    torrent.title = "[Group] Series - 09 [1080p].mkv";
+    torrent.link = "magnet:?xt=urn:btih:DEF";
+    torrent.episode.setAnimeId(10);
+    Feed{nullptr}.download(torrent);
+
+    QVERIFY(track::torrents::history::contains(torrent.title));
+    QVERIFY(!QDir{downloads}.exists());
+    QVERIFY(!anime::db()->settings(10));
+    track::settings::setTorrentDownloadFolder({});
+  }
+
   void historyIsKept() {
+    QVERIFY(track::torrents::history::contains("[Group] Series - 01 [1080p].mkv"));
     track::torrents::history::add("[Group] Series - 08 [1080p].mkv");
     QFile file{dataFolder_.path() + u"/torrent_history.json"_s};
     QVERIFY(file.open(QIODevice::ReadOnly));

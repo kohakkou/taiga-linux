@@ -47,8 +47,6 @@ struct Torrent {
 
   std::optional<std::uint64_t> size;  // in bytes
   std::optional<int> seeders;
-  std::optional<int> leechers;
-  std::optional<int> downloads;
 
   Episode episode;  // Its anime ID is set if recognized
   bool batch = false;
@@ -56,6 +54,7 @@ struct Torrent {
   bool newEpisode = false;  // An episode that we want, of an anime that's being watched
 };
 
+// The host is in lowercase, as in QUrl::host()
 Source sourceFromHost(std::string_view host);
 
 // e.g. "387.5 MiB", "654.08MB"
@@ -73,7 +72,8 @@ std::vector<Torrent> fromFeed(const rss::Feed& feed, Source source);
 void examine(std::vector<Torrent>& torrents);
 
 // One torrent for each new episode: the one with the most seeders, or the first one in the feed.
-// Batches are left out, since they would download episodes that other torrents have too.
+// Batches are left out, since they would download episodes that other torrents have too, and so are
+// episodes that were downloaded from another torrent in the list.
 std::vector<Torrent> selectNewEpisodes(const std::vector<Torrent>& torrents);
 
 // What to hand over to the BitTorrent client: the magnet link if preferred and available

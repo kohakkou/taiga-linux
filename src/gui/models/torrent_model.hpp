@@ -66,7 +66,6 @@ class TorrentProxyModel final : public QSortFilterProxyModel {
 public:
   TorrentProxyModel(QObject* parent);
 
-  bool newEpisodesOnly() const;
   void setNewEpisodesOnly(bool enabled);
 
 protected:

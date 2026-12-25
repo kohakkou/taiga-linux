@@ -249,10 +249,6 @@ TorrentProxyModel::TorrentProxyModel(QObject* parent) : QSortFilterProxyModel(pa
   setSortRole(static_cast<int>(TorrentDataRole::Sort));
 }
 
-bool TorrentProxyModel::newEpisodesOnly() const {
-  return newEpisodesOnly_;
-}
-
 void TorrentProxyModel::setNewEpisodesOnly(const bool enabled) {
   beginFilterChange();
   newEpisodesOnly_ = enabled;

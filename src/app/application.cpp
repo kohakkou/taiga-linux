@@ -212,7 +212,10 @@ bool Application::hasPreviousInstance() {
   lockFile_ = std::make_unique<QLockFile>(runtimePath(u"%1.lock"_s.arg(TAIGA_APP_NAME)));
   // Taiga runs for hours, so the lock must never be considered stale by age
   lockFile_->setStaleLockTime(std::chrono::milliseconds::zero());
-  return !lockFile_->tryLock();
+  if (lockFile_->tryLock()) return false;
+  if (lockFile_->error() == QLockFile::LockFailedError) return true;
+  qWarning() << "Cannot create lock file:" << lockFile_->fileName();
+  return false;
 #endif
 }
 

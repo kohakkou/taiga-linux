@@ -23,6 +23,8 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QUrl>
+#include <algorithm>
+#include <array>
 
 #include "base/string.hpp"
 #include "media/anime_db.hpp"
@@ -33,28 +35,32 @@
 
 namespace track::torrents {
 
-ClientCommand clientCommand(const QString& application, const QString& target,
+QStringList clientArguments(const QString& application, const QString& target,
                             const QString& folder) {
   const auto name = QFileInfo{application}.fileName().toLower();
   const auto hasFolder = !folder.isEmpty();
 
-  const auto arguments = [&] -> QStringList {
-    if (name.startsWith(u"aria2c")) {
-      if (hasFolder) return {u"--dir=%1"_s.arg(folder), target};
-    } else if (name.startsWith(u"deluge-console")) {
-      // The command is parsed by deluge-console, so paths with spaces are quoted
-      if (hasFolder) return {u"add -p \"%1\" \"%2\""_s.arg(folder, target)};
-      return {u"add \"%1\""_s.arg(target)};
-    } else if (name.startsWith(u"qbittorrent")) {
-      if (hasFolder) return {u"--save-path=%1"_s.arg(folder), u"--skip-dialog=true"_s, target};
-    } else if (name.startsWith(u"transmission-remote")) {
-      if (hasFolder) return {u"-a"_s, target, u"-w"_s, folder};
-      return {u"-a"_s, target};
-    }
-    return {target};
-  }();
+  if (name.startsWith(u"aria2c")) {
+    if (hasFolder) return {u"--dir=%1"_s.arg(folder), target};
+  } else if (name.startsWith(u"deluge-console")) {
+    // The command is parsed by deluge-console, so paths with spaces are quoted
+    if (hasFolder) return {u"add -p \"%1\" \"%2\""_s.arg(folder, target)};
+    return {u"add \"%1\""_s.arg(target)};
+  } else if (name.startsWith(u"qbittorrent")) {
+    if (hasFolder) return {u"--save-path=%1"_s.arg(folder), u"--skip-dialog=true"_s, target};
+  } else if (name.startsWith(u"transmission-remote")) {
+    if (hasFolder) return {u"-a"_s, target, u"-w"_s, folder};
+    return {u"-a"_s, target};
+  }
+  return {target};
+}
 
-  return {.program = application, .arguments = arguments};
+bool supportsFolder(const QString& application) {
+  static constexpr std::array<QStringView, 4> kClients{u"aria2c", u"deluge-console", u"qbittorrent",
+                                                       u"transmission-remote"};
+  const auto name = QFileInfo{application}.fileName().toLower();
+  return std::ranges::any_of(kClients,
+                             [&name](const QStringView client) { return name.startsWith(client); });
 }
 
 QString downloadFolder(const Torrent& torrent) {
@@ -76,15 +82,20 @@ QString downloadFolder(const Torrent& torrent) {
       anime ? anime::preferredTitle(*anime) : torrent.episode.element(anitomy::ElementKind::Title);
   if (title.empty()) return downloadFolder;
 
-  auto subfolder = QDir{downloadFolder}.filePath(toValidFileName(QString::fromStdString(title)));
+  const auto name = toValidFileName(QString::fromStdString(title));
+  if (name.isEmpty()) return downloadFolder;
+
+  auto subfolder = QDir{downloadFolder}.filePath(name);
   if (!QDir{}.mkpath(subfolder)) {
     qWarning() << "Cannot create folder:" << subfolder;
     return downloadFolder;
   }
 
-  // The new folder becomes the anime folder, so that the next episodes are saved there too
-  if (anime) {
-    auto animeSettings = anime::db()->settings(id) ? *anime::db()->settings(id) : anime::Settings{};
+  // The new folder becomes the anime folder, so that the next episodes are saved there too. A
+  // folder that was set before is kept, even if it's missing (e.g. on a drive that isn't mounted).
+  const auto* oldSettings = anime::db()->settings(id);
+  if (anime && (!oldSettings || oldSettings->folder.empty())) {
+    auto animeSettings = oldSettings ? *oldSettings : anime::Settings{};
     animeSettings.id = id;
     animeSettings.folder = subfolder.toStdString();
     anime::db()->updateSettings(animeSettings);
@@ -106,10 +117,10 @@ bool openInClient(const QString& target, const QString& folder) {
     return true;
   }
 
-  const auto [program, arguments] = clientCommand(application, target, folder);
-  qDebug() << "BitTorrent client:" << program << arguments;
-  if (!QProcess::startDetached(program, arguments)) {
-    qWarning() << "Cannot start BitTorrent client:" << program;
+  const auto arguments = clientArguments(application, target, folder);
+  qDebug() << "BitTorrent client:" << application << arguments;
+  if (!QProcess::startDetached(application, arguments)) {
+    qWarning() << "Cannot start BitTorrent client:" << application;
     return false;
   }
   return true;
@@ -121,10 +132,10 @@ QString toValidFileName(QString name) {
     if (kInvalid.contains(c) || c.unicode() < 0x20) c = u'_';
   }
   name = name.trimmed();
-  // Windows doesn't allow trailing periods
-  while (name.endsWith(u'.')) name.chop(1);
   // Most file systems allow 255 bytes
   while (name.toUtf8().size() > 200) name.chop(1);
+  // Windows doesn't allow trailing periods and spaces
+  while (name.endsWith(u'.') || name.endsWith(u' ')) name.chop(1);
   return name;
 }
 

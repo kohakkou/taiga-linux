@@ -19,13 +19,13 @@
 #include "gui/models/torrent_model.hpp"
 
 #include <QAbstractItemModelTester>
-#include <QFile>
 #include <QFont>
 #include <QLocale>
 #include <QSignalSpy>
 #include <QTest>
 #include <memory>
 
+#include "base/file.hpp"
 #include "media/anime.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_list.hpp"
@@ -65,9 +65,7 @@ private slots:
     entry.status = anime::list::Status::Watching;
     anime::db()->updateEntry(entry);
 
-    QFile file{TAIGA_TEST_DATA_DIR "/rss/nyaa.xml"};
-    QVERIFY(file.open(QIODevice::ReadOnly));
-    network_.respond(200, file.readAll());
+    network_.respond(200, base::readFile(TAIGA_TEST_DATA_DIR "/rss/nyaa.xml").toUtf8());
 
     QSignalSpy finished{track::torrents::feed(), &track::torrents::Feed::checkFinished};
     track::torrents::feed()->checkUrl(QUrl{u"https://nyaa.si/?page=rss"_s});
@@ -108,6 +106,9 @@ private slots:
 
   void sortByNumbers() {
     const auto sortRole = static_cast<int>(TorrentDataRole::Sort);
+    // As text, episode 10 would come before 4
+    QCOMPARE(model_->index(0, TorrentModel::ColumnEpisode).data(sortRole).typeId(),
+             static_cast<int>(QMetaType::Int));
     QCOMPARE(model_->index(0, TorrentModel::ColumnEpisode).data(sortRole).toInt(), 4);
     QCOMPARE(model_->index(1, TorrentModel::ColumnEpisode).data(sortRole).toInt(), 3);
     QCOMPARE(model_->index(0, TorrentModel::ColumnSize).data(sortRole).toULongLong(),

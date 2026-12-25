@@ -36,12 +36,11 @@ namespace track::torrents {
 
 namespace {
 
-// The text between `begin` and `end`, or the rest of the text if `end` is empty
+// The text between `begin` and `end`
 std::string_view between(std::string_view text, std::string_view begin, std::string_view end) {
   const auto first = text.find(begin);
   if (first == std::string_view::npos) return {};
   text.remove_prefix(first + begin.size());
-  if (end.empty()) return text;
   const auto last = text.find(end);
   if (last == std::string_view::npos) return {};
   return text.substr(0, last);
@@ -109,12 +108,8 @@ Source sourceFromHost(std::string_view host) {
       {"tokyotosho", Source::TokyoToshokan},
   }};
 
-  std::string lowerHost{host};
-  std::ranges::transform(lowerHost, lowerHost.begin(),
-                         [](unsigned char c) { return std::tolower(c); });
-
   for (const auto& [name, source] : sources) {
-    if (lowerHost.contains(name)) return source;
+    if (host.contains(name)) return source;
   }
   return Source::Unknown;
 }
@@ -194,8 +189,6 @@ Torrent fromItem(const rss::Item& item, const Source source) {
       torrent.infoLink = item.guid.value;
       torrent.size = sizeElement(item, "nyaa:size");
       torrent.seeders = toCount(item, "nyaa:seeders");
-      torrent.leechers = toCount(item, "nyaa:leechers");
-      torrent.downloads = toCount(item, "nyaa:downloads");
       break;
 
     case Source::SubsPlease:
@@ -209,6 +202,12 @@ Torrent fromItem(const rss::Item& item, const Source source) {
       break;
 
     case Source::Unknown:
+      // The link is usually an info page if the enclosure is a torrent
+      if (item.enclosure.type == "application/x-bittorrent" &&
+          item.enclosure.url.starts_with("http") && item.enclosure.url != item.link) {
+        torrent.link = item.enclosure.url;
+        torrent.infoLink = item.link;
+      }
       torrent.magnetLink = findMagnetLink(item);
       break;
   }
@@ -248,13 +247,25 @@ void examine(std::vector<Torrent>& torrents) {
 std::vector<Torrent> selectNewEpisodes(const std::vector<Torrent>& torrents) {
   std::vector<Torrent> selected;
 
+  // Only single-episode anime have new episodes without a number
+  const auto range = [](const Torrent& torrent) {
+    return torrent.episode.episodeNumberRange().value_or(std::pair{1, 1});
+  };
+
   for (const auto& torrent : torrents) {
     if (!torrent.newEpisode || torrent.batch) continue;
 
-    const auto sameEpisode = [&torrent](const Torrent& other) {
-      return other.episode.animeId() == torrent.episode.animeId() &&
-             other.episode.episodeNumberRange() == torrent.episode.episodeNumberRange();
+    const auto sameEpisode = [&](const Torrent& other) {
+      return other.episode.animeId() == torrent.episode.animeId() && range(other) == range(torrent);
     };
+
+    // Another release of the episode was downloaded before
+    if (std::ranges::any_of(torrents, [&](const Torrent& other) {
+          return other.downloaded && sameEpisode(other);
+        })) {
+      continue;
+    }
+
     const auto it = std::ranges::find_if(selected, sameEpisode);
 
     if (it == selected.end()) {
