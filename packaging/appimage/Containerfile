@@ -20,6 +20,7 @@ FROM docker.io/library/almalinux:9
 RUN dnf -y install dnf-plugins-core epel-release \
  && dnf config-manager --set-enabled crb \
  && dnf -y install \
+      ccache \
       cmake \
       file \
       findutils \

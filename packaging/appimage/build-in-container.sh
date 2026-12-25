@@ -16,9 +16,12 @@ tar -C /src --exclude=./.git --exclude=./bin --exclude=./build --exclude=./dist 
 cmake -S "$work/src" -B "$work/build" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DTAIGA_ENABLE_TESTS=OFF \
+  -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+  -DCMAKE_C_COMPILER_LAUNCHER=ccache \
   -DCMAKE_PREFIX_PATH="$QT_DIR" \
   -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build "$work/build"
+ccache --show-stats
 DESTDIR="$work/AppDir" cmake --install "$work/build" --strip
 
 # Taiga only uses SQLite. linuxdeploy would try to deploy every SQL driver, and

@@ -7,6 +7,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 engine="${CONTAINER_ENGINE:-podman}"
 image=taiga-appimage-builder
+# Compiled objects, kept between builds. To start over: podman volume rm taiga-appimage-ccache
+cache=taiga-appimage-ccache
 
 if git -C "$root" submodule status | grep -q '^-'; then
   echo "Submodules are missing. Run: git submodule update --init" >&2
@@ -26,6 +28,8 @@ mkdir -p "$root/dist"
   -e TAIGA_BUILD_ID="$build_id" \
   -v "$root:/src:ro" \
   -v "$root/dist:/out" \
+  -v "$cache:/ccache" \
+  -e CCACHE_DIR=/ccache \
   "$image" bash /src/packaging/appimage/build-in-container.sh
 
 echo "Done: $root/dist/Taiga-$build_id-x86_64.AppImage"
