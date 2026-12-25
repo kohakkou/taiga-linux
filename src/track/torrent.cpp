@@ -209,6 +209,12 @@ Torrent fromItem(const rss::Item& item, const Source source) {
       break;
 
     case Source::Unknown:
+      // The link is usually an info page if the enclosure is a torrent
+      if (item.enclosure.type == "application/x-bittorrent" &&
+          item.enclosure.url.starts_with("http") && item.enclosure.url != item.link) {
+        torrent.link = item.enclosure.url;
+        torrent.infoLink = item.link;
+      }
       torrent.magnetLink = findMagnetLink(item);
       break;
   }

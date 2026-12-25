@@ -206,6 +206,18 @@ private slots:
     QCOMPARE(torrent.magnetLink, "magnet:?xt=urn:btih:ABC");
   }
 
+  void fromItemUnknownWithTorrentEnclosure() {
+    rss::Item item;
+    item.title = "Series - 04";
+    item.link = "https://example.com/view/1";
+    item.enclosure.url = "https://example.com/download/1.torrent";
+    item.enclosure.type = "application/x-bittorrent";
+
+    const auto torrent = track::torrents::fromItem(item, Source::Unknown);
+    QCOMPARE(torrent.link, "https://example.com/download/1.torrent");
+    QCOMPARE(torrent.infoLink, "https://example.com/view/1");
+  }
+
   void examine_data() {
     QTest::addColumn<QString>("title");
     QTest::addColumn<int>("id");
