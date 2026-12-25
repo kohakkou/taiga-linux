@@ -278,6 +278,7 @@ private slots:
         makeTorrent(u"[A] Series - 03 [1080p].mkv"_s, 100),
         makeTorrent(u"[A] Series (01-12) [1080p] [Batch]"_s, 100),
         makeTorrent(u"[A] Movie [1080p].mkv"_s),
+        makeTorrent(u"[B] Movie - 01 [1080p].mkv"_s),
     };
     track::torrents::examine(torrents);
 
@@ -287,6 +288,21 @@ private slots:
     QCOMPARE(selected.at(0).title, "[B] Series - 04 [1080p].mkv");
     QCOMPARE(selected.at(1).title, "[A] Series - 05 [1080p].mkv");
     QCOMPARE(selected.at(2).title, "[A] Movie [1080p].mkv");
+  }
+
+  void selectNewEpisodesDownloadedFromAnotherGroup() {
+    std::vector<Torrent> torrents{
+        makeTorrent(u"[A] Series - 07 [1080p].mkv"_s),
+        makeTorrent(u"[B] Series - 07 [1080p].mkv"_s),
+        makeTorrent(u"[B] Series - 08 [1080p].mkv"_s),
+    };
+    track::torrents::history::add(torrents.front().title);
+    track::torrents::examine(torrents);
+
+    const auto selected = track::torrents::selectNewEpisodes(torrents);
+
+    QCOMPARE(selected.size(), 1);
+    QCOMPARE(selected.front().title, "[B] Series - 08 [1080p].mkv");
   }
 
   void downloadLink() {

@@ -248,13 +248,25 @@ void examine(std::vector<Torrent>& torrents) {
 std::vector<Torrent> selectNewEpisodes(const std::vector<Torrent>& torrents) {
   std::vector<Torrent> selected;
 
+  // Only single-episode anime have new episodes without a number
+  const auto range = [](const Torrent& torrent) {
+    return torrent.episode.episodeNumberRange().value_or(std::pair{1, 1});
+  };
+
   for (const auto& torrent : torrents) {
     if (!torrent.newEpisode || torrent.batch) continue;
 
-    const auto sameEpisode = [&torrent](const Torrent& other) {
-      return other.episode.animeId() == torrent.episode.animeId() &&
-             other.episode.episodeNumberRange() == torrent.episode.episodeNumberRange();
+    const auto sameEpisode = [&](const Torrent& other) {
+      return other.episode.animeId() == torrent.episode.animeId() && range(other) == range(torrent);
     };
+
+    // Another release of the episode was downloaded before
+    if (std::ranges::any_of(torrents, [&](const Torrent& other) {
+          return other.downloaded && sameEpisode(other);
+        })) {
+      continue;
+    }
+
     const auto it = std::ranges::find_if(selected, sameEpisode);
 
     if (it == selected.end()) {
