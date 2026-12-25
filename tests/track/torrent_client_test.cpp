@@ -48,7 +48,7 @@ private slots:
     track::settings::setTorrentCreateSubfolder(false);
   }
 
-  void clientCommand_data() {
+  void clientArguments_data() {
     QTest::addColumn<QString>("application");
     QTest::addColumn<QString>("folder");
     QTest::addColumn<QStringList>("arguments");
@@ -72,15 +72,13 @@ private slots:
     QTest::newRow("unknown client") << "/usr/bin/ktorrent" << folder << QStringList{file};
   }
 
-  void clientCommand() {
+  void clientArguments() {
     QFETCH(const QString, application);
     QFETCH(const QString, folder);
     QFETCH(const QStringList, arguments);
 
-    const auto command =
-        track::torrents::clientCommand(application, u"/data/a b.torrent"_s, folder);
-    QCOMPARE(command.program, application);
-    QCOMPARE(command.arguments, arguments);
+    QCOMPARE(track::torrents::clientArguments(application, u"/data/a b.torrent"_s, folder),
+             arguments);
   }
 
   void toValidFileName_data() {

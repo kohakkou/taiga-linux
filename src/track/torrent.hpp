@@ -47,8 +47,6 @@ struct Torrent {
 
   std::optional<std::uint64_t> size;  // in bytes
   std::optional<int> seeders;
-  std::optional<int> leechers;
-  std::optional<int> downloads;
 
   Episode episode;  // Its anime ID is set if recognized
   bool batch = false;
@@ -56,6 +54,7 @@ struct Torrent {
   bool newEpisode = false;  // An episode that we want, of an anime that's being watched
 };
 
+// The host is in lowercase, as in QUrl::host()
 Source sourceFromHost(std::string_view host);
 
 // e.g. "387.5 MiB", "654.08MB"

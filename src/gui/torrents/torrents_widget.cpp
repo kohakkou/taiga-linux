@@ -61,7 +61,6 @@ TorrentsWidget::TorrentsWidget(QWidget* parent)
       statusLabel_(new QLabel(this)),
       reexamineTimer_(new QTimer(this)) {
   proxyModel_->setSourceModel(model_);
-  proxyModel_->sort(TorrentModel::ColumnReleased, Qt::SortOrder::DescendingOrder);
 
   view_->setObjectName("torrentsView");
   view_->setProperty("themed", true);

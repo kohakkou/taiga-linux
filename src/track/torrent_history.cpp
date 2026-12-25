@@ -18,13 +18,13 @@
 
 #include "torrent_history.hpp"
 
-#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QString>
 #include <QStringList>
 
+#include "base/file.hpp"
 #include "base/string.hpp"
 #include "taiga/path.hpp"
 
@@ -39,9 +39,8 @@ QString fileName() {
 QStringList& titles() {
   static auto titles = [] {
     QStringList list;
-    QFile file{fileName()};
-    if (!file.open(QIODevice::ReadOnly)) return list;
-    for (const auto& value : QJsonDocument::fromJson(file.readAll()).array()) {
+    const auto data = base::readFile(fileName()).toUtf8();
+    for (const auto& value : QJsonDocument::fromJson(data).array()) {
       if (value.isString()) list.append(value.toString());
     }
     return list;

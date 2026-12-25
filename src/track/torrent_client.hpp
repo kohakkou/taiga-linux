@@ -25,13 +25,8 @@ namespace track::torrents {
 
 struct Torrent;
 
-struct ClientCommand {
-  QString program;
-  QStringList arguments;
-};
-
 // Known clients are told to save into `folder` without asking. Others only get the target.
-ClientCommand clientCommand(const QString& application, const QString& target,
+QStringList clientArguments(const QString& application, const QString& target,
                             const QString& folder);
 
 // Whether the client can be told which folder to save into

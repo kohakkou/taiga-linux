@@ -35,28 +35,24 @@
 
 namespace track::torrents {
 
-ClientCommand clientCommand(const QString& application, const QString& target,
+QStringList clientArguments(const QString& application, const QString& target,
                             const QString& folder) {
   const auto name = QFileInfo{application}.fileName().toLower();
   const auto hasFolder = !folder.isEmpty();
 
-  const auto arguments = [&] -> QStringList {
-    if (name.startsWith(u"aria2c")) {
-      if (hasFolder) return {u"--dir=%1"_s.arg(folder), target};
-    } else if (name.startsWith(u"deluge-console")) {
-      // The command is parsed by deluge-console, so paths with spaces are quoted
-      if (hasFolder) return {u"add -p \"%1\" \"%2\""_s.arg(folder, target)};
-      return {u"add \"%1\""_s.arg(target)};
-    } else if (name.startsWith(u"qbittorrent")) {
-      if (hasFolder) return {u"--save-path=%1"_s.arg(folder), u"--skip-dialog=true"_s, target};
-    } else if (name.startsWith(u"transmission-remote")) {
-      if (hasFolder) return {u"-a"_s, target, u"-w"_s, folder};
-      return {u"-a"_s, target};
-    }
-    return {target};
-  }();
-
-  return {.program = application, .arguments = arguments};
+  if (name.startsWith(u"aria2c")) {
+    if (hasFolder) return {u"--dir=%1"_s.arg(folder), target};
+  } else if (name.startsWith(u"deluge-console")) {
+    // The command is parsed by deluge-console, so paths with spaces are quoted
+    if (hasFolder) return {u"add -p \"%1\" \"%2\""_s.arg(folder, target)};
+    return {u"add \"%1\""_s.arg(target)};
+  } else if (name.startsWith(u"qbittorrent")) {
+    if (hasFolder) return {u"--save-path=%1"_s.arg(folder), u"--skip-dialog=true"_s, target};
+  } else if (name.startsWith(u"transmission-remote")) {
+    if (hasFolder) return {u"-a"_s, target, u"-w"_s, folder};
+    return {u"-a"_s, target};
+  }
+  return {target};
 }
 
 bool supportsFolder(const QString& application) {
@@ -121,10 +117,10 @@ bool openInClient(const QString& target, const QString& folder) {
     return true;
   }
 
-  const auto [program, arguments] = clientCommand(application, target, folder);
-  qDebug() << "BitTorrent client:" << program << arguments;
-  if (!QProcess::startDetached(program, arguments)) {
-    qWarning() << "Cannot start BitTorrent client:" << program;
+  const auto arguments = clientArguments(application, target, folder);
+  qDebug() << "BitTorrent client:" << application << arguments;
+  if (!QProcess::startDetached(application, arguments)) {
+    qWarning() << "Cannot start BitTorrent client:" << application;
     return false;
   }
   return true;

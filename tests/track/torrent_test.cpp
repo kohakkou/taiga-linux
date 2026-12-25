@@ -69,7 +69,6 @@ private slots:
     QTest::addColumn<Source>("source");
 
     QTest::newRow("nyaa") << "nyaa.si" << Source::NyaaSi;
-    QTest::newRow("case") << "NYAA.SI" << Source::NyaaSi;
     QTest::newRow("subdomain") << "feed.animetosho.org" << Source::AnimeTosho;
     QTest::newRow("subsplease") << "subsplease.org" << Source::SubsPlease;
     QTest::newRow("tokyotosho") << "www.tokyotosho.info" << Source::TokyoToshokan;
@@ -138,8 +137,6 @@ private slots:
     item.namespaceElements = {
         {"nyaa:size", "387.5 MiB"},
         {"nyaa:seeders", "7"},
-        {"nyaa:leechers", "1"},
-        {"nyaa:downloads", "26"},
     };
 
     const auto torrent = track::torrents::fromItem(item, Source::NyaaSi);
@@ -148,8 +145,6 @@ private slots:
     QCOMPARE(torrent.infoLink, "https://nyaa.si/view/1");
     QCOMPARE(torrent.size, std::uint64_t{406323200});
     QCOMPARE(torrent.seeders, 7);
-    QCOMPARE(torrent.leechers, 1);
-    QCOMPARE(torrent.downloads, 26);
     QVERIFY(torrent.magnetLink.empty());
   }
 
