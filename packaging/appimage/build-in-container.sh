@@ -49,7 +49,9 @@ for plugin in "${wayland_plugins[@]}"; do
   cp -r "$QT_DIR/plugins/$plugin" "$work/AppDir/usr/plugins/$plugin"
   deps_only+=(--deploy-deps-only "$work/AppDir/usr/plugins/$plugin")
 done
-export OUTPUT="/out/Taiga-${TAIGA_BUILD_ID:-local}-x86_64.AppImage"
+export OUTPUT="/out/Taiga-${TAIGA_VERSION:-local}-x86_64.AppImage"
+# Embedded as X-AppImage-Version, which AppImage managers show
+export VERSION="${TAIGA_VERSION:-local}" LINUXDEPLOY_OUTPUT_VERSION="${TAIGA_VERSION:-local}"
 
 # Qt loads libssl at runtime, so linuxdeploy doesn't see it, but it bundles
 # libcrypto (a dependency of Kerberos). Bundle libssl too, so that they always
