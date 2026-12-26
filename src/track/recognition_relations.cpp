@@ -18,6 +18,7 @@
 
 #include "recognition_relations.hpp"
 
+#include <QFile>
 #include <anime_relations.hpp>
 #include <format>
 
@@ -33,7 +34,9 @@ namespace {
 
 const anime_relations::Map& relations() {
   static const auto instance = [] {
-    const auto path = u"%1/anime-relations.txt"_s.arg(taiga::getDataPath());
+    // A file in the data folder takes precedence over the bundled one
+    auto path = u"%1/anime-relations.txt"_s.arg(taiga::getDataPath());
+    if (!QFile::exists(path)) path = u":/anime-relations.txt"_s;
 
     const auto contents = base::readFile(path);
     if (contents.isEmpty()) {
