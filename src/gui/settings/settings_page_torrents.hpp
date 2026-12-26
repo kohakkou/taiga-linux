@@ -23,6 +23,7 @@
 class QCheckBox;
 class QComboBox;
 class QLineEdit;
+class QSpinBox;
 class QWidget;
 
 namespace gui {
@@ -53,6 +54,11 @@ private:
   QWidget* filtersPage_ = nullptr;
 
   QLineEdit* sourceLineEdit_ = nullptr;
+  QCheckBox* autoCheckCheckBox_ = nullptr;
+  QCheckBox* autoDownloadCheckBox_ = nullptr;
+  QSpinBox* autoCheckIntervalSpinBox_ = nullptr;
+  QLineEdit* excludedKeywordsLineEdit_ = nullptr;
+  QLineEdit* preferredGroupsLineEdit_ = nullptr;
   QLineEdit* searchUrlLineEdit_ = nullptr;
   QLineEdit* applicationLineEdit_ = nullptr;
   QCheckBox* useMagnetCheckBox_ = nullptr;

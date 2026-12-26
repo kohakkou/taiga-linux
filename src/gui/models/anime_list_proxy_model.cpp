@@ -28,6 +28,7 @@
 #include "media/anime_list_utils.hpp"
 #include "media/anime_season.hpp"
 #include "media/anime_utils.hpp"
+#include "track/library.hpp"
 
 namespace {
 
@@ -103,6 +104,12 @@ void AnimeListProxyModel::setNsfwHidden(bool hidden) {
   beginFilterChange();
   nsfwHidden_ = hidden;
   endFilterChange(QSortFilterProxyModel::Direction::Rows);
+}
+
+void AnimeListProxyModel::setNewEpisodesOnTop(bool enabled) {
+  if (newEpisodesOnTop_ == enabled) return;
+  newEpisodesOnTop_ = enabled;
+  invalidate();
 }
 
 bool AnimeListProxyModel::filterAcceptsRow(int row, const QModelIndex& parent) const {
@@ -196,6 +203,18 @@ void AnimeListProxyModel::sort(int column, Qt::SortOrder order) {
 
 bool AnimeListProxyModel::lessThan(const QModelIndex& lhs, const QModelIndex& rhs) const {
   const int primaryColumn = lhs.column();
+
+  if (newEpisodesOnTop_) {
+    const auto hasNewEpisode = [](const QModelIndex& index) {
+      const auto* item = getAnime(index);
+      return item && track::library()->isNextEpisodeAvailable(item->id);
+    };
+    const bool lhsHasNew = hasNewEpisode(lhs);
+    const bool rhsHasNew = hasNewEpisode(rhs);
+    if (lhsHasNew != rhsHasNew) {
+      return sortOrder() == Qt::AscendingOrder ? lhsHasNew : rhsHasNew;
+    }
+  }
 
   if (const auto result = compare(lhs, rhs, primaryColumn); result != 0) {
     return result < 0;

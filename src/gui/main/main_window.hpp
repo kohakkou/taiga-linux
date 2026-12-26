@@ -23,6 +23,7 @@
 #include "gui/main/navigation_controller.hpp"
 
 class QLineEdit;
+class QMenu;
 
 namespace Ui {
 class MainWindow;
@@ -76,6 +77,9 @@ private slots:
   void support() const;
   void synchronize();
   void profile();
+  void checkForUpdates() const;
+  void playNextEpisode();
+  void playRandomAnime();
 
 protected:
   void closeEvent(QCloseEvent* event) override;
@@ -83,6 +87,8 @@ protected:
 private:
   void initActions();
   void initIcons();
+  void initLibraryActions();
+  void initNotifications();
   void initNavigation();
   void initNowPlaying();
   void initPage(MainWindowPage page);
@@ -99,6 +105,7 @@ private:
   NavigationController* navigationController_ = nullptr;
   NavigationWidget* navigationWidget_ = nullptr;
   NowPlayingWidget* nowPlayingWidget_ = nullptr;
+  QMenu* externalLinksMenu_ = nullptr;
   QLineEdit* searchBox_ = nullptr;
   SearchWidget* searchWidget_ = nullptr;
   StatusBarController* statusBarController_ = nullptr;

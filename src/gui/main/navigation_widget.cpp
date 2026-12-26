@@ -18,17 +18,23 @@
 
 #include "navigation_widget.hpp"
 
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QMimeData>
 #include <QMouseEvent>
 
 #include "gui/main/main_window.hpp"
 #include "gui/main/navigation_item_delegate.hpp"
+#include "gui/models/anime_list_model.hpp"
 #include "gui/utils/format.hpp"
 #include "gui/utils/theme.hpp"
 #include "media/anime.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_list.hpp"
+#include "media/anime_list_utils.hpp"
 #include "sync/anilist/anilist.hpp"
 #include "sync/kitsu/kitsu.hpp"
+#include "sync/list_updates.hpp"
 #include "sync/myanimelist/myanimelist.hpp"
 #include "sync/queue.hpp"
 
@@ -42,6 +48,8 @@ NavigationWidget::NavigationWidget(QWidget* parent) : QTreeWidget(parent) {
   setItemDelegate(new NavigationItemDelegate(this));
   setHeaderHidden(true);
   setIndentation(0);
+  setAcceptDrops(true);
+  setDragDropMode(QAbstractItemView::DropOnly);
 
   viewport()->setMouseTracking(true);
 
@@ -109,6 +117,40 @@ void NavigationWidget::refresh() {
   addItem("Torrents", "rss_feed", MainWindowPage::Torrents);
 
   setUpdatesEnabled(true);
+}
+
+std::optional<anime::list::Status> NavigationWidget::listStatusAt(const QPoint& pos) const {
+  const auto* item = itemAt(pos);
+  if (!item) return std::nullopt;
+  const auto data = item->data(0, static_cast<int>(NavigationItemDataRole::ListStatus));
+  if (!data.isValid()) return std::nullopt;
+  return data.value<anime::list::Status>();
+}
+
+void NavigationWidget::dragEnterEvent(QDragEnterEvent* event) {
+  if (!animeIdsFromMimeData(event->mimeData()).isEmpty()) event->acceptProposedAction();
+}
+
+void NavigationWidget::dragMoveEvent(QDragMoveEvent* event) {
+  if (listStatusAt(event->position().toPoint()) &&
+      !animeIdsFromMimeData(event->mimeData()).isEmpty()) {
+    event->acceptProposedAction();
+  } else {
+    event->ignore();
+  }
+}
+
+void NavigationWidget::dropEvent(QDropEvent* event) {
+  const auto status = listStatusAt(event->position().toPoint());
+  if (!status) return;
+
+  for (const int id : animeIdsFromMimeData(event->mimeData())) {
+    const auto* entry = anime::db()->entry(id);
+    auto updated = anime::list::isInList(entry) ? *entry : ListEntry{.animeId = id};
+    updated.status = *status;
+    sync::saveEntry(updated);
+  }
+  event->acceptProposedAction();
 }
 
 void NavigationWidget::mouseMoveEvent(QMouseEvent* event) {

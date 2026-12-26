@@ -32,6 +32,7 @@
 #include "base/log.hpp"
 #include "base/string.hpp"
 #include "gui/main/main_window.hpp"
+#include "gui/platforms/autostart.hpp"
 #include "gui/settings/settings.hpp"
 #include "gui/utils/image_provider.hpp"
 #include "gui/utils/theme.hpp"
@@ -44,7 +45,9 @@
 #include "taiga/path.hpp"
 #include "taiga/settings_store.hpp"
 #include "taiga/version.hpp"
+#include "track/library.hpp"
 #include "track/media.hpp"
+#include "track/torrent_auto_check.hpp"
 #include "track/update_session.hpp"
 
 namespace app {
@@ -139,10 +142,13 @@ int Application::run() {
 
   track::media::detection()->init();
   track::updateSession()->init();
+  track::library()->init();
+  track::torrents::autoCheck()->init();
   share::discord::presence()->init();
   share::http::webhook()->init();
   gui::imageProvider()->init();
 
+  gui::updateAutostart();
   gui::theme()->initStyle();
   setWindowIcon(gui::theme()->getIcon("taiga", "png"));
 

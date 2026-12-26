@@ -54,6 +54,9 @@ const ThemeColors kDarkColors{
     .gridLine = QColor(255, 255, 255, 8),
     .secondaryText = QColor(0xaa, 0xaa, 0xaa),
     .progress = QColor(12, 164, 12, 128),
+    .episodesAired = white(0.35f),
+    .episodesAvailable = QColor(0x81, 0xc7, 0x84),  // Green 300
+    .nowPlaying = QColor(0x66, 0xbb, 0x6a, 0x30),
     .success = QColor(0x66, 0xbb, 0x6a),  // Green 400
     .warning = QColor(0xff, 0xa7, 0x26),  // Orange 400
 };
@@ -69,6 +72,9 @@ const ThemeColors kLightColors{
     .gridLine = QColor(0, 0, 0, 8),
     .secondaryText = QColor(0x66, 0x66, 0x66),
     .progress = QColor(12, 164, 12),
+    .episodesAired = black(0.25f),
+    .episodesAvailable = QColor(0x1b, 0x5e, 0x20),  // Green 900
+    .nowPlaying = QColor(0x43, 0xa0, 0x47, 0x30),
     .success = QColor(0x43, 0xa0, 0x47),  // Green 600
     .warning = QColor(0xfb, 0x8c, 0x00),  // Orange 600
 };

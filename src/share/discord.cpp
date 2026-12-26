@@ -31,6 +31,7 @@
 #include "share/event.hpp"
 #include "share/settings.hpp"
 #include "sync/service.hpp"
+#include "taiga/accounts.hpp"
 #include "taiga/settings_store.hpp"
 #include "track/media.hpp"
 
@@ -79,9 +80,12 @@ void Presence::init() {
   applySettings();
   taiga::settingsStore()->observe(this, {settings::kEnabled, settings::kDiscordEnabled},
                                   [this] { applySettings(); });
-  taiga::settingsStore()->observe(this, {anime::settings::kTitleLanguage}, [this] {
-    if (episode_) updateTimer_->start();
-  });
+  taiga::settingsStore()->observe(this,
+                                  {anime::settings::kTitleLanguage, settings::kDiscordShowGroup,
+                                   settings::kDiscordShowTime, settings::kDiscordShowUsername},
+                                  [this] {
+                                    if (episode_) updateTimer_->start();
+                                  });
 }
 
 void Presence::applySettings() {
@@ -129,19 +133,32 @@ std::optional<Activity> buildActivity(const track::Episode& episode, const qint6
   const auto imageUrl = QString::fromStdString(item->imageUrl);
   const auto pageUrl = sync::animePageUrl(item->id);
 
+  auto state = formatEpisode(episode, item->episodeCount);
+  if (settings::discordShowGroup()) {
+    const auto group = QString::fromStdString(episode.element(anitomy::ElementKind::ReleaseGroup));
+    if (!group.isEmpty()) state = state.isEmpty() ? group : u"%1 by %2"_s.arg(state, group);
+  }
+
+  auto serviceText = sync::serviceName(serviceId);
+  if (settings::discordShowUsername()) {
+    const auto username = QString::fromStdString(
+        taiga::accounts()->serviceUsername(sync::serviceSlug(serviceId).toStdString()));
+    if (!username.isEmpty()) serviceText = u"%1 at %2"_s.arg(username, serviceText);
+  }
+
   return Activity{
       .type = ActivityType::Watching,
       .statusDisplayType = StatusDisplayType::Details,  // "Watching <title>"
       .details = title,
       .detailsUrl = pageUrl,
-      .state = formatEpisode(episode, item->episodeCount),
-      .startTime = startTime,
+      .state = state,
+      .startTime = settings::discordShowTime() ? startTime : 0,
       .largeImage =
           imageUrl.startsWith(u"https://") ? imageUrl : QString::fromLatin1(kDefaultImage),
       .largeText = title,
       .largeUrl = pageUrl,
       .smallImage = sync::serviceSlug(serviceId),
-      .smallText = sync::serviceName(serviceId),
+      .smallText = serviceText,
       .buttons = {{.label = u"View Anime"_s, .url = pageUrl}},
   };
 }

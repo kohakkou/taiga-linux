@@ -23,6 +23,7 @@
 #include <QPainter>
 #include <QTreeView>
 
+#include "gui/common/anime_list_view_base.hpp"
 #include "gui/models/anime_list_model.hpp"
 #include "gui/utils/painter_state_saver.hpp"
 #include "gui/utils/painters.hpp"
@@ -46,6 +47,10 @@ bool isLastVisibleColumn(const QHeaderView* header, const int logicalIndex) {
 }  // namespace
 
 ListItemDelegate::ListItemDelegate(QObject* parent) : QStyledItemDelegate(parent) {}
+
+QRect ListItemDelegate::progressRect(const QRect& cell) {
+  return cell.adjusted(2, 2, theme()->isFusion() ? -6 : -2, -2);
+}
 
 void ListItemDelegate::setEditorData(QWidget* editor, const QModelIndex& index) const {
   const auto entry =
@@ -99,8 +104,8 @@ void ListItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
       const auto entry =
           index.data(static_cast<int>(AnimeListItemDataRole::ListEntry)).value<const ListEntry*>();
       QStyleOptionViewItem opt = option;
-      opt.rect.adjust(2, 2, theme()->isFusion() ? -6 : -2, -2);
-      paintProgressBar(painter, opt, anime, entry);
+      opt.rect = progressRect(option.rect);
+      paintProgressBar(painter, opt, anime, entry, ListViewBase::showsProgressButtons(option));
       return;
     }
   }

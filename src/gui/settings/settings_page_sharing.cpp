@@ -19,6 +19,7 @@
 
 #include <QCheckBox>
 #include <QGroupBox>
+#include <QLayout>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <ranges>
@@ -31,6 +32,16 @@ namespace gui {
 
 SettingsPageSharing::SettingsPageSharing(Ui::SettingsDialog* ui, QDialog* dialog)
     : SettingsPage(ui, dialog) {
+  const auto addDiscordCheckBox = [this](const QString& text) {
+    auto* checkBox = new QCheckBox(text, ui_->discordGroupBox);
+    ui_->discordGroupBox->layout()->addWidget(checkBox);
+    connect(ui_->discordEnabledCheckBox, &QCheckBox::toggled, checkBox, &QWidget::setEnabled);
+    return checkBox;
+  };
+  discordTimeCheckBox_ = addDiscordCheckBox(tr("Show elapsed time"));
+  discordGroupCheckBox_ = addDiscordCheckBox(tr("Show release group"));
+  discordUsernameCheckBox_ = addDiscordCheckBox(tr("Show my username"));
+
   connect(ui_->sharingEnabledCheckBox, &QCheckBox::toggled, ui_->discordGroupBox,
           &QWidget::setEnabled);
   connect(ui_->sharingEnabledCheckBox, &QCheckBox::toggled, ui_->httpGroupBox,
@@ -53,6 +64,10 @@ void SettingsPageSharing::load() {
   ui_->httpGroupBox->setEnabled(ui_->sharingEnabledCheckBox->isChecked());
 
   ui_->discordEnabledCheckBox->setChecked(share::settings::discordEnabled());
+  emit ui_->discordEnabledCheckBox->toggled(ui_->discordEnabledCheckBox->isChecked());
+  discordGroupCheckBox_->setChecked(share::settings::discordShowGroup());
+  discordTimeCheckBox_->setChecked(share::settings::discordShowTime());
+  discordUsernameCheckBox_->setChecked(share::settings::discordShowUsername());
 
   ui_->httpEnabledCheckBox->setChecked(share::settings::webhookEnabled());
   emit ui_->httpEnabledCheckBox->toggled(ui_->httpEnabledCheckBox->isChecked());
@@ -64,6 +79,9 @@ void SettingsPageSharing::load() {
 void SettingsPageSharing::apply() const {
   share::settings::setEnabled(ui_->sharingEnabledCheckBox->isChecked());
   share::settings::setDiscordEnabled(ui_->discordEnabledCheckBox->isChecked());
+  share::settings::setDiscordShowGroup(discordGroupCheckBox_->isChecked());
+  share::settings::setDiscordShowTime(discordTimeCheckBox_->isChecked());
+  share::settings::setDiscordShowUsername(discordUsernameCheckBox_->isChecked());
 
   share::settings::setWebhookEnabled(ui_->httpEnabledCheckBox->isChecked());
   share::settings::setWebhookUrl(ui_->httpUrlLineEdit->text().trimmed().toStdString());

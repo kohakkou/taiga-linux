@@ -22,12 +22,18 @@
 #include <QColor>
 #include <QDateTime>
 #include <QFont>
+#include <QMimeData>
 #include <QPalette>
+#include <QSet>
 #include <QSize>
+#include <utility>
 
+#include "base/string.hpp"
+#include "gui/settings/settings.hpp"
 #include "gui/utils/format.hpp"
 #include "gui/utils/image_provider.hpp"
 #include "gui/utils/rating.hpp"
+#include "gui/utils/theme.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_list_utils.hpp"
 #include "media/anime_season.hpp"
@@ -35,8 +41,17 @@
 #include "media/settings.hpp"
 #include "sync/list_updates.hpp"
 #include "taiga/settings_store.hpp"
+#include "track/episode.hpp"
+#include "track/library.hpp"
+#include "track/media.hpp"
 
 namespace gui {
+
+namespace {
+
+const auto kMimeType = u"application/x-taiga-anime-ids"_s;
+
+}  // namespace
 
 AnimeListModel::AnimeListModel(QObject* parent)
     : QAbstractListModel(parent), ids_{anime::db()->items().keys()} {
@@ -51,9 +66,34 @@ AnimeListModel::AnimeListModel(QObject* parent)
   connect(anime::db(), &anime::Database::entryUpdated, this, &AnimeListModel::refreshRow);
   connect(anime::db(), &anime::Database::entryDeleted, this, &AnimeListModel::refreshRow);
 
-  taiga::settingsStore()->observe(this, {anime::settings::kTitleLanguage}, [this] {
-    if (!ids_.isEmpty()) emit dataChanged(index(0, 0), index(ids_.size() - 1, NumColumns - 1));
-  });
+  connect(track::library(), &track::Library::animeChanged, this, &AnimeListModel::updateVisibleRow);
+
+  const auto currentId = [](const std::optional<track::Episode>& episode) {
+    return episode ? episode->animeId() : anime::kUnknownId;
+  };
+  playingId_ = currentId(track::media::detection()->getCurrentEpisode());
+  connect(track::media::detection(), &track::media::Detection::currentEpisodeChanged, this,
+          [this, currentId](const std::optional<track::Episode>& episode) {
+            const int previousId = std::exchange(playingId_, currentId(episode));
+            if (previousId == playingId_) return;
+            updateVisibleRow(previousId);
+            updateVisibleRow(playingId_);
+          });
+
+  taiga::settingsStore()->observe(
+      this,
+      {anime::settings::kTitleLanguage, gui::settings::kListHighlightNewEpisodes,
+       gui::settings::kListShowAiredEpisodes, gui::settings::kListShowAvailableEpisodes},
+      [this] { refreshAll(); });
+}
+
+void AnimeListModel::refreshAll() {
+  if (!ids_.isEmpty()) emit dataChanged(index(0, 0), index(ids_.size() - 1, NumColumns - 1));
+}
+
+// Unlike `refreshRow`, doesn't add a row for an anime that isn't shown
+void AnimeListModel::updateVisibleRow(int id) {
+  if (ids_.contains(id)) refreshRow(id);
 }
 
 void AnimeListModel::refreshRow(int id) {
@@ -174,6 +214,12 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
       const auto disabledTextColor =
           qApp->palette().color(QPalette::ColorGroup::Disabled, QPalette::ColorRole::Text);
       switch (index.column()) {
+        case ColumnTitle:
+          if (gui::settings::listHighlightNewEpisodes() &&
+              track::library()->isNextEpisodeAvailable(anime->id)) {
+            return qApp->palette().color(QPalette::ColorRole::Accent);
+          }
+          break;
         case ColumnAverage:
           if (!anime->score) return disabledTextColor;
           break;
@@ -201,6 +247,18 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
       }
       break;
     }
+
+    case Qt::BackgroundRole:
+      if (anime->id == playingId_) return QBrush{theme()->colors().nowPlaying};
+      break;
+
+    case Qt::FontRole:
+      if (anime->id == playingId_ && index.column() == ColumnTitle) {
+        auto font = QApplication::font("QAbstractItemView");
+        font.setBold(true);
+        return font;
+      }
+      break;
 
     case static_cast<int>(AnimeListItemDataRole::Anime): {
       return QVariant::fromValue(anime);
@@ -296,7 +354,25 @@ QVariant AnimeListModel::headerData(int section, Qt::Orientation orientation, in
 Qt::ItemFlags AnimeListModel::flags(const QModelIndex& index) const {
   if (!index.isValid()) return Qt::NoItemFlags;
 
-  return QAbstractListModel::flags(index) | Qt::ItemIsEditable;
+  return QAbstractListModel::flags(index) | Qt::ItemIsEditable | Qt::ItemIsDragEnabled;
+}
+
+QStringList AnimeListModel::mimeTypes() const {
+  return {kMimeType};
+}
+
+QMimeData* AnimeListModel::mimeData(const QModelIndexList& indexes) const {
+  QSet<int> rows;
+  QByteArrayList ids;
+  for (const auto& index : indexes) {
+    if (rows.contains(index.row())) continue;
+    rows.insert(index.row());
+    ids.append(QByteArray::number(ids_.at(index.row())));
+  }
+
+  auto* mimeData = new QMimeData{};
+  mimeData->setData(kMimeType, ids.join(','));
+  return mimeData;
 }
 
 const Anime* AnimeListModel::getAnime(const QModelIndex& index) const {
@@ -307,6 +383,15 @@ const Anime* AnimeListModel::getAnime(const QModelIndex& index) const {
 const ListEntry* AnimeListModel::getListEntry(const QModelIndex& index) const {
   if (!index.isValid()) return nullptr;
   return anime::db()->entry(ids_.at(index.row()));
+}
+
+QList<int> animeIdsFromMimeData(const QMimeData* mimeData) {
+  QList<int> ids;
+  if (!mimeData || !mimeData->hasFormat(kMimeType)) return ids;
+  for (const auto& id : mimeData->data(kMimeType).split(',')) {
+    if (const int value = id.toInt()) ids.append(value);
+  }
+  return ids;
 }
 
 }  // namespace gui

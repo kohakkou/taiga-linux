@@ -20,6 +20,7 @@
 
 #include <QAbstractItemModelTester>
 #include <QApplication>
+#include <QMimeData>
 #include <QPalette>
 #include <QSignalSpy>
 #include <QTest>
@@ -84,6 +85,18 @@ private slots:
   void cleanup() {
     tester_.reset();
     model_.reset();
+  }
+
+  void dragAnime() {
+    const auto index = model_->index(0, AnimeListModel::ColumnTitle);
+    QVERIFY(index.flags().testFlag(Qt::ItemIsDragEnabled));
+
+    // Other cells of the same row are selected too
+    const std::unique_ptr<QMimeData> mimeData{
+        model_->mimeData({index, model_->index(0, AnimeListModel::ColumnScore)})};
+    QVERIFY(mimeData);
+    QCOMPARE(gui::animeIdsFromMimeData(mimeData.get()), QList{model_->getAnime(index)->id});
+    QVERIFY(gui::animeIdsFromMimeData(nullptr).isEmpty());
   }
 
   void display_data() {

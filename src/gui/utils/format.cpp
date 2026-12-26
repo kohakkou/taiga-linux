@@ -150,6 +150,25 @@ QString formatDuration(Duration duration) {
   }
 }
 
+QString formatLongDuration(const std::chrono::minutes duration) {
+  if (duration.count() <= 0) return Format::tr("None");
+
+  const std::chrono::hh_mm_ss time{duration % std::chrono::days{1}};
+  const auto days = static_cast<int>(std::chrono::floor<std::chrono::days>(duration).count());
+  const auto hours = static_cast<int>(time.hours().count());
+  const auto minutes = static_cast<int>(time.minutes().count());
+
+  const auto unit = [](const int count, const QString& singular, const QString& plural) {
+    return u"%1 %2"_s.arg(count).arg(count == 1 ? singular : plural);
+  };
+
+  QStringList parts;
+  if (days) parts += unit(days, Format::tr("day"), Format::tr("days"));
+  if (hours) parts += unit(hours, Format::tr("hour"), Format::tr("hours"));
+  if (minutes) parts += unit(minutes, Format::tr("minute"), Format::tr("minutes"));
+  return parts.join(u' ');
+}
+
 QString formatTimestamp(const qint64 time) {
   const QDateTime datetime = QDateTime::fromSecsSinceEpoch(time);
   return formatDate(datetime.date());

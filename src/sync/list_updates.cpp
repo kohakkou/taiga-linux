@@ -18,11 +18,14 @@
 
 #include "list_updates.hpp"
 
+#include <algorithm>
 #include <ctime>
+#include <ranges>
 
 #include "media/anime_db.hpp"
 #include "media/anime_history.hpp"
 #include "media/anime_list.hpp"
+#include "media/anime_list_utils.hpp"
 #include "sync/queue.hpp"
 
 namespace sync {
@@ -33,6 +36,7 @@ using anime::list::Fields;
 
 void saveEntry(Entry entry, const std::time_t time) {
   const auto previous = anime::db()->entry(entry.animeId);
+  const int previousEpisodes = previous && !previous->pendingDelete ? previous->watchedEpisodes : 0;
 
   Fields dirty;
   if (previous && previous->pendingDelete) {
@@ -59,11 +63,37 @@ void saveEntry(Entry entry, const std::time_t time) {
   entry.lastUpdated = time;
   anime::db()->updateEntry(entry);
 
-  if ((dirty & Field::Episode) && entry.watchedEpisodes > 0) {
+  if ((dirty & Field::Episode) && entry.watchedEpisodes > previousEpisodes) {
     anime::history()->add(entry.animeId, entry.watchedEpisodes, entry.lastUpdated);
   }
 
   queue()->push(entry.animeId, dirty);
+}
+
+void changeWatchedEpisodes(const int animeId, const int number) {
+  const auto* item = anime::db()->item(animeId);
+  if (!item || number < 0) return;
+  if (item->episodeCount > 0 && number > item->episodeCount) return;
+
+  const auto* entry = anime::db()->entry(animeId);
+  const int watched = anime::list::isInList(entry) ? entry->watchedEpisodes : 0;
+  if (number == watched) return;
+
+  if (number > watched) {
+    saveEntry(anime::list::entryWithEpisodeWatched(*item, entry, number));
+    return;
+  }
+
+  auto updated = *entry;
+  updated.watchedEpisodes = number;
+  saveEntry(updated);
+
+  const auto isUndone = [&](const anime::HistoryItem& historyItem) {
+    return historyItem.animeId == animeId && historyItem.episode == watched;
+  };
+  auto undone = anime::history()->items() | std::views::filter(isUndone);
+  const auto it = std::ranges::max_element(undone, {}, &anime::HistoryItem::time);
+  if (it != undone.end()) anime::history()->remove(it->id);
 }
 
 void removeEntry(const int animeId) {

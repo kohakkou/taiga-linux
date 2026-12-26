@@ -42,6 +42,22 @@ std::vector<std::string> libraryFolders() {
   return taiga::settingsStore()->stringList(kLibraryFolders);
 }
 
+qint64 libraryMinFileSize() {
+  return taiga::settingsStore()->value(kLibraryMinFileSize, 10 * 1024 * 1024).toLongLong();
+}
+
+bool libraryScanOnStartup() {
+  return taiga::settingsStore()->value(kLibraryScanOnStartup, true).toBool();
+}
+
+bool libraryWatchFolders() {
+  return taiga::settingsStore()->value(kLibraryWatchFolders, true).toBool();
+}
+
+std::string mediaPlayer() {
+  return taiga::settingsStore()->value(kMediaPlayer).toString().toStdString();
+}
+
 bool streamingDetectionEnabled() {
   return taiga::settingsStore()->value(kStreamingDetectionEnabled, false).toBool();
 }
@@ -50,12 +66,34 @@ std::string torrentApplication() {
   return taiga::settingsStore()->value(kTorrentApplication).toString().toStdString();
 }
 
+bool torrentAutoCheck() {
+  return taiga::settingsStore()->value(kTorrentAutoCheck, false).toBool();
+}
+
+std::chrono::minutes torrentAutoCheckInterval() {
+  const std::chrono::minutes interval{
+      taiga::settingsStore()->value(kTorrentAutoCheckInterval, 60).toInt()};
+  return std::clamp(interval, kTorrentAutoCheckIntervalMin, kTorrentAutoCheckIntervalMax);
+}
+
+bool torrentAutoDownload() {
+  return taiga::settingsStore()->value(kTorrentAutoDownload, false).toBool();
+}
+
 bool torrentCreateSubfolder() {
   return taiga::settingsStore()->value(kTorrentCreateSubfolder, false).toBool();
 }
 
 std::string torrentDownloadFolder() {
   return taiga::settingsStore()->value(kTorrentDownloadFolder).toString().toStdString();
+}
+
+std::vector<std::string> torrentExcludedKeywords() {
+  return taiga::settingsStore()->stringList(kTorrentExcludedKeywords);
+}
+
+std::vector<std::string> torrentPreferredGroups() {
+  return taiga::settingsStore()->stringList(kTorrentPreferredGroups);
 }
 
 std::string torrentResolution() {
@@ -82,6 +120,10 @@ bool torrentUseAnimeFolder() {
 
 bool torrentUseMagnet() {
   return taiga::settingsStore()->value(kTorrentUseMagnet, false).toBool();
+}
+
+bool updateAskToConfirm() {
+  return taiga::settingsStore()->value(kUpdateAskToConfirm, false).toBool();
 }
 
 std::chrono::seconds updateDelay() {
@@ -119,6 +161,22 @@ void setLibraryFolders(const std::vector<std::string>& folders) {
   taiga::settingsStore()->setStringList(kLibraryFolders, folders);
 }
 
+void setLibraryMinFileSize(const qint64 bytes) {
+  taiga::settingsStore()->setValue(kLibraryMinFileSize, bytes);
+}
+
+void setLibraryScanOnStartup(const bool enabled) {
+  taiga::settingsStore()->setValue(kLibraryScanOnStartup, enabled);
+}
+
+void setLibraryWatchFolders(const bool enabled) {
+  taiga::settingsStore()->setValue(kLibraryWatchFolders, enabled);
+}
+
+void setMediaPlayer(const std::string& path) {
+  taiga::settingsStore()->setValue(kMediaPlayer, path);
+}
+
 void setStreamingDetectionEnabled(const bool enabled) {
   taiga::settingsStore()->setValue(kStreamingDetectionEnabled, enabled);
 }
@@ -127,12 +185,32 @@ void setTorrentApplication(const std::string& path) {
   taiga::settingsStore()->setValue(kTorrentApplication, path);
 }
 
+void setTorrentAutoCheck(const bool enabled) {
+  taiga::settingsStore()->setValue(kTorrentAutoCheck, enabled);
+}
+
+void setTorrentAutoCheckInterval(const std::chrono::minutes interval) {
+  taiga::settingsStore()->setValue(kTorrentAutoCheckInterval, static_cast<int>(interval.count()));
+}
+
+void setTorrentAutoDownload(const bool enabled) {
+  taiga::settingsStore()->setValue(kTorrentAutoDownload, enabled);
+}
+
 void setTorrentCreateSubfolder(const bool enabled) {
   taiga::settingsStore()->setValue(kTorrentCreateSubfolder, enabled);
 }
 
 void setTorrentDownloadFolder(const std::string& path) {
   taiga::settingsStore()->setValue(kTorrentDownloadFolder, path);
+}
+
+void setTorrentExcludedKeywords(const std::vector<std::string>& keywords) {
+  taiga::settingsStore()->setStringList(kTorrentExcludedKeywords, keywords);
+}
+
+void setTorrentPreferredGroups(const std::vector<std::string>& groups) {
+  taiga::settingsStore()->setStringList(kTorrentPreferredGroups, groups);
 }
 
 void setTorrentResolution(const std::string& resolution) {
@@ -153,6 +231,10 @@ void setTorrentUseAnimeFolder(const bool enabled) {
 
 void setTorrentUseMagnet(const bool enabled) {
   taiga::settingsStore()->setValue(kTorrentUseMagnet, enabled);
+}
+
+void setUpdateAskToConfirm(const bool enabled) {
+  taiga::settingsStore()->setValue(kUpdateAskToConfirm, enabled);
 }
 
 void setUpdateDelay(const std::chrono::seconds delay) {

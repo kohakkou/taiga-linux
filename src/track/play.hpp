@@ -22,6 +22,11 @@
 
 namespace track {
 
+// Next episode of the last anime in history that isn't completed. Returns its ID.
+std::optional<int> playNextEpisodeOfLastWatched();
+// Next episode of a random anime in the list, among the ones that are available. Returns its ID.
+std::optional<int> playRandomAnime();
+
 bool playEpisode(int animeId, int number);
 
 std::optional<int> nextEpisodeNumber(int animeId);

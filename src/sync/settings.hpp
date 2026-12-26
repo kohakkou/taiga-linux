@@ -25,14 +25,18 @@
 namespace sync::settings {
 
 inline constexpr QLatin1StringView kEnabled{"sync.enabled"};
+inline constexpr QLatin1StringView kOnStartup{"sync.onStartup"};
 inline constexpr QLatin1StringView kService{"sync.service"};
 
 // Whether changes are synchronized automatically
 bool enabled();
+// Whether to synchronize when the application starts
+bool onStartup();
 // Slug of the service to synchronize with (see `currentServiceId`)
 std::string service();
 
 void setEnabled(bool enabled);
+void setOnStartup(bool enabled);
 void setService(const std::string& service);
 
 }  // namespace sync::settings

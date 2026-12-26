@@ -20,6 +20,7 @@
 
 #include <QDate>
 #include <QTest>
+#include <ctime>
 
 #include "media/anime.hpp"
 #include "media/anime_list.hpp"
@@ -38,6 +39,29 @@ class AnimeListUtilsTest : public QObject {
   Q_OBJECT
 
 private slots:
+  void lastEpisodeNumberWithSchedule() {
+    // Started long ago, so an estimate would be that all episodes have aired
+    Anime item{
+        .id = 1,
+        .episodeCount = 12,
+        .status = anime::Status::Airing,
+        .type = anime::Type::Tv,
+        .dateStarted = FuzzyDate{"2020-01-01"},
+        .lastAiredEpisode = 8,
+    };
+    constexpr std::time_t day = 86400;
+    const auto now = std::time(nullptr);
+
+    item.nextEpisodeTime = now + day;
+    QCOMPARE(anime::list::lastEpisodeNumber(item, nullptr), 8);
+    item.nextEpisodeTime = now - day;
+    QCOMPARE(anime::list::lastEpisodeNumber(item, nullptr), 9);
+    item.nextEpisodeTime = now - (8 * day);
+    QCOMPARE(anime::list::lastEpisodeNumber(item, nullptr), 10);
+    item.nextEpisodeTime = now - (100 * day);
+    QCOMPARE(anime::list::lastEpisodeNumber(item, nullptr), 12);
+  }
+
   void getProgressRatio_data() {
     QTest::addColumn<int>("episodeCount");
     QTest::addColumn<int>("lastAiredEpisode");

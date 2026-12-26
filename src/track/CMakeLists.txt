@@ -3,6 +3,8 @@ add_library(taiga-track STATIC)
 target_sources(taiga-track PRIVATE
 	episode.cpp
 	episode.hpp
+	library.cpp
+	library.hpp
 	media.cpp
 	media.hpp
 	media_platform.hpp
@@ -30,6 +32,8 @@ target_sources(taiga-track PRIVATE
 	settings.hpp
 	torrent.cpp
 	torrent.hpp
+	torrent_auto_check.cpp
+	torrent_auto_check.hpp
 	torrent_client.cpp
 	torrent_client.hpp
 	torrent_feed.cpp
@@ -64,6 +68,7 @@ else()
 endif()
 
 target_link_libraries(taiga-track PUBLIC
+	Qt6::Concurrent
 	Qt6::Core
 	Qt6::Gui
 	taiga-base

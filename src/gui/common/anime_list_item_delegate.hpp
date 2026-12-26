@@ -29,6 +29,9 @@ class ListItemDelegate final : public QStyledItemDelegate {
 public:
   ListItemDelegate(QObject* parent);
 
+  // Where the progress bar is in a cell of the progress column
+  static QRect progressRect(const QRect& cell);
+
   void setEditorData(QWidget* editor, const QModelIndex& index) const override;
   QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& option,
                         const QModelIndex& index) const override;

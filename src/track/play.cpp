@@ -19,28 +19,85 @@
 #include "play.hpp"
 
 #include <QDesktopServices>
+#include <QList>
+#include <QProcess>
 #include <QRandomGenerator>
 #include <QUrl>
+#include <algorithm>
+#include <ranges>
 
 #include "base/log.hpp"
 #include "media/anime_db.hpp"
+#include "media/anime_history.hpp"
+#include "media/anime_list_utils.hpp"
+#include "track/library.hpp"
 #include "track/scanner.hpp"
 #include "track/settings.hpp"
 
 namespace track {
 
+namespace {
+
+bool openFile(const QString& path) {
+  qDebug() << "Found file:" << path;
+
+  const auto player = QString::fromStdString(settings::mediaPlayer());
+  if (player.isEmpty()) return QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+
+  if (!QProcess::startDetached(player, {path})) {
+    qWarning() << "Cannot start media player:" << player;
+    return false;
+  }
+  return true;
+}
+
+}  // namespace
+
 bool playEpisode(int animeId, int number) {
+  if (const auto path = library()->episodePath(animeId, number)) return openFile(*path);
+
   for (const auto& folder : settings::libraryFolders()) {
     const auto episodePath = findEpisode(QString::fromStdString(folder), animeId, number);
     if (episodePath) {
-      qDebug() << "Found file:" << *episodePath;
-      return QDesktopServices::openUrl(QUrl::fromLocalFile(*episodePath));
+      return openFile(*episodePath);
     }
   }
 
   qDebug() << "Not found:" << animeId << "episode" << number;
 
   return false;
+}
+
+std::optional<int> playNextEpisodeOfLastWatched() {
+  const auto isCandidate = [](const anime::HistoryItem& historyItem) {
+    const auto* entry = anime::db()->entry(historyItem.animeId);
+    return anime::list::isInList(entry) && entry->status != anime::list::Status::Completed;
+  };
+  auto candidates = anime::history()->items() | std::views::filter(isCandidate);
+  const auto it = std::ranges::max_element(candidates, {}, &anime::HistoryItem::time);
+  if (it == candidates.end()) return std::nullopt;
+
+  const int animeId = it->animeId;
+  const auto number = nextEpisodeNumber(animeId);
+  if (!number || !playEpisode(animeId, *number)) return std::nullopt;
+  return animeId;
+}
+
+std::optional<int> playRandomAnime() {
+  using anime::list::Status;
+
+  QList<int> ids;
+  for (const auto& entry : anime::db()->entries()) {
+    if (entry.status == Status::Completed || entry.status == Status::Dropped) continue;
+    if (library()->isNextEpisodeAvailable(entry.animeId)) ids.append(entry.animeId);
+  }
+  std::ranges::shuffle(ids, *QRandomGenerator::global());
+
+  for (const int id : ids) {
+    const auto number = nextEpisodeNumber(id);
+    if (number && playEpisode(id, *number)) return id;
+  }
+  return std::nullopt;
 }
 
 std::optional<int> nextEpisodeNumber(int animeId) {

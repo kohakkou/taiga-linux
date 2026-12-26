@@ -19,6 +19,9 @@
 
 #include "gui/settings/settings_page.hpp"
 
+class QCheckBox;
+class QPlainTextEdit;
+
 namespace gui {
 
 class SettingsPageApplication final : public SettingsPage {
@@ -31,6 +34,11 @@ public:
 
   void load() override;
   void apply() const override;
+
+private:
+  QCheckBox* autostartCheckBox_ = nullptr;
+  QCheckBox* syncOnStartupCheckBox_ = nullptr;
+  QPlainTextEdit* externalLinksEdit_ = nullptr;
 };
 
 }  // namespace gui

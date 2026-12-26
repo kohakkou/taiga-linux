@@ -38,6 +38,9 @@ struct ThemeColors {
   QColor gridLine;
   QColor secondaryText;
   QColor progress;
+  QColor episodesAired;
+  QColor episodesAvailable;
+  QColor nowPlaying;
   QColor success;
   QColor warning;
 };

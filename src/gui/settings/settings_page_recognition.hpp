@@ -19,6 +19,8 @@
 
 #include "gui/settings/settings_page.hpp"
 
+class QCheckBox;
+
 namespace gui {
 
 class SettingsPageRecognition final : public SettingsPage {
@@ -31,6 +33,11 @@ public:
 
   void load() override;
   void apply() const override;
+
+private:
+  QCheckBox* askToConfirmCheckBox_ = nullptr;
+  QCheckBox* notifyNotRecognizedCheckBox_ = nullptr;
+  QCheckBox* notifyRecognizedCheckBox_ = nullptr;
 };
 
 }  // namespace gui

@@ -71,7 +71,9 @@ void UpdateSession::init() {
           &UpdateSession::onEpisodeChanged);
 
   taiga::settingsStore()->observe(
-      this, {settings::kUpdateDelay, settings::kUpdateTrigger, settings::kUpdatePauseWhenUnfocused},
+      this,
+      {settings::kUpdateDelay, settings::kUpdateTrigger, settings::kUpdatePauseWhenUnfocused,
+       settings::kUpdateAskToConfirm},
       [this] {
         if (!settings::updatePauseWhenUnfocused()) paused_ = false;
         evaluate();
@@ -190,6 +192,8 @@ void UpdateSession::evaluate() {
         state.phase = Phase::Countdown;
         state.remaining = remaining;
         state.paused = paused_;
+      } else if (settings::updateAskToConfirm()) {
+        state.phase = Phase::Confirming;
       } else if (settings::updateTrigger() == UpdateTrigger::OnPlayerClose) {
         state.phase = Phase::WaitingForClose;
       } else {

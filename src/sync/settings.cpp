@@ -27,12 +27,20 @@ bool enabled() {
   return taiga::settingsStore()->value(kEnabled, true).toBool();
 }
 
+bool onStartup() {
+  return taiga::settingsStore()->value(kOnStartup, false).toBool();
+}
+
 std::string service() {
   return taiga::settingsStore()->value(kService, u"anilist"_s).toString().toStdString();
 }
 
 void setEnabled(const bool enabled) {
   taiga::settingsStore()->setValue(kEnabled, enabled);
+}
+
+void setOnStartup(const bool enabled) {
+  taiga::settingsStore()->setValue(kOnStartup, enabled);
 }
 
 void setService(const std::string& service) {

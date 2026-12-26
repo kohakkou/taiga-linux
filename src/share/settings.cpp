@@ -30,6 +30,18 @@ bool discordEnabled() {
   return taiga::settingsStore()->value(kDiscordEnabled, false).toBool();
 }
 
+bool discordShowGroup() {
+  return taiga::settingsStore()->value(kDiscordShowGroup, false).toBool();
+}
+
+bool discordShowTime() {
+  return taiga::settingsStore()->value(kDiscordShowTime, true).toBool();
+}
+
+bool discordShowUsername() {
+  return taiga::settingsStore()->value(kDiscordShowUsername, false).toBool();
+}
+
 bool webhookEnabled() {
   return taiga::settingsStore()->value(kWebhookEnabled, false).toBool();
 }
@@ -48,6 +60,18 @@ void setEnabled(const bool enabled) {
 
 void setDiscordEnabled(const bool enabled) {
   taiga::settingsStore()->setValue(kDiscordEnabled, enabled);
+}
+
+void setDiscordShowGroup(const bool enabled) {
+  taiga::settingsStore()->setValue(kDiscordShowGroup, enabled);
+}
+
+void setDiscordShowTime(const bool enabled) {
+  taiga::settingsStore()->setValue(kDiscordShowTime, enabled);
+}
+
+void setDiscordShowUsername(const bool enabled) {
+  taiga::settingsStore()->setValue(kDiscordShowUsername, enabled);
 }
 
 void setWebhookEnabled(const bool enabled) {

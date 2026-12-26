@@ -11,6 +11,8 @@ target_sources(taiga-media PRIVATE
 	anime_season.cpp
 	anime_season.hpp
 	anime_settings.hpp
+	anime_stats.cpp
+	anime_stats.hpp
 	anime_utils.cpp
 	anime_utils.hpp
 	anime.hpp

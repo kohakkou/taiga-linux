@@ -23,14 +23,40 @@
 #include <QProxyStyle>
 
 #include "base/string.hpp"
+#include "gui/common/episode_progress.hpp"
 #include "gui/models/anime_list_model.hpp"
+#include "gui/settings/settings.hpp"
 #include "gui/utils/format.hpp"
+#include "gui/utils/painter_state_saver.hpp"
 #include "gui/utils/theme.hpp"
 #include "media/anime.hpp"
 #include "media/anime_list.hpp"
 #include "media/anime_list_utils.hpp"
+#include "track/library.hpp"
 
 namespace gui {
+
+namespace {
+
+void paintProgressButton(QPainter* painter, const QPalette& palette, const QRect& rect,
+                         const bool isIncrement) {
+  if (rect.isNull()) return;
+
+  painter->fillRect(rect, palette.window());
+  painter->setPen(palette.color(QPalette::Mid));
+  painter->drawRect(rect.adjusted(0, 0, -1, -1));
+
+  const int margin = rect.width() / 4;
+  const QRect inner = rect.adjusted(margin, margin, -margin, -margin);
+  const auto color = palette.color(QPalette::WindowText);
+  constexpr int kThickness = 2;
+  painter->fillRect(inner.left(), rect.center().y(), inner.width(), kThickness, color);
+  if (isIncrement) {
+    painter->fillRect(inner.center().x(), inner.top() + 1, kThickness, inner.height(), color);
+  }
+}
+
+}  // namespace
 
 void paintEmptyListText(QAbstractScrollArea* area, const QString& text) {
   QPainter painter(area->viewport());
@@ -45,7 +71,7 @@ void paintEmptyListText(QAbstractScrollArea* area, const QString& text) {
 }
 
 void paintProgressBar(QPainter* painter, const QStyleOption& option, const Anime* anime,
-                      const ListEntry* entry) {
+                      const ListEntry* entry, const bool showButtons) {
   if (!anime || !entry) return;
 
   const int episodes = anime->episodeCount;
@@ -70,6 +96,26 @@ void paintProgressBar(QPainter* painter, const QStyleOption& option, const Anime
 
   static const auto proxyStyle{new QProxyStyle{"fusion"}};
   proxyStyle->drawControl(QStyle::CE_ProgressBar, &styleOption, painter);
+
+  const PainterStateSaver painterStateSaver(painter);
+  painter->setRenderHint(QPainter::Antialiasing, false);
+
+  const auto segments = progressSegments(option.rect.adjusted(1, 1, -1, -1), *anime, *entry,
+                                         track::library()->episodes(anime->id));
+  if (gui::settings::listShowAiredEpisodes() && !segments.aired.isNull()) {
+    painter->fillRect(segments.aired, theme()->colors().episodesAired);
+  }
+  if (gui::settings::listShowAvailableEpisodes()) {
+    for (const auto& rect : segments.available) {
+      painter->fillRect(rect, theme()->colors().episodesAvailable);
+    }
+  }
+
+  if (showButtons) {
+    const auto buttons = progressButtons(option.rect, *anime, entry);
+    paintProgressButton(painter, option.palette, buttons.decrement, false);
+    paintProgressButton(painter, option.palette, buttons.increment, true);
+  }
 }
 
 void paintSpinner(QPainter* painter, const QPixmap& pixmap, const QPointF& center, qreal angle) {

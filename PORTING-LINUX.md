@@ -201,6 +201,26 @@ Plano original:
 - Diferenças que ficam: Mica (só existe no Windows 11) e o ícone monocromático da bandeja (de
   propósito).
 
+### Recursos do Taiga 1 (Windows) que faltavam no v2 (2026-12-25)
+
+O v2 upstream ainda não tem nada disto, então aqui o fork diverge dele, como nos torrents.
+- [x] `track/library.*`: lê as pastas da biblioteca em outra thread, identifica os arquivos aos
+  poucos e observa mudanças. A barra de progresso mostra os episódios que já saíram (cinza) e os
+  que estão salvos (verde), como no v1; a dica da barra lista os que faltam.
+- [x] Botões − e + na barra de progresso (com o mouse em cima ou a linha selecionada), Ctrl+−/+.
+  Diminuir também tira do histórico o episódio que tinha sido adicionado por engano.
+- [x] Lista: próximo episódio disponível em destaque (e no topo, opcional), linha do que está
+  tocando, ações de clique duplo e do meio, atalhos de teclado, arrastar para outro status.
+- [x] Menu: pastas da biblioteca, procurar episódios, tocar próximo/aleatório, links externos,
+  esconder a barra lateral, procurar atualizações (abre os releases do fork).
+- [x] Página de estatísticas, cache com botão de limpar, escolha do player de vídeo.
+- [x] Notificações de episódio (não) reconhecido, "perguntar antes de atualizar", sincronizar ao
+  abrir, iniciar com o sistema (`~/.config/autostart`), opções do Discord.
+- [x] Torrents: verificação automática (avisa ou baixa), grupos preferidos, palavras excluídas.
+- Ficou de fora: mIRC (DDE, só Windows), Twitter (a API gratuita acabou), minimizar para a bandeja
+  (o Wayland não avisa), editor completo de filtros de torrents, texto personalizado do HTTP (o v2
+  envia JSON), página de temporadas (a busca filtra por temporada).
+
 ### Fase 4 — Empacotamento e CI
 
 **Decisão (2026-12-08): só AppImage.** Ver `packaging/appimage/README.md`.
@@ -222,8 +242,8 @@ Plano original:
 ### Fase 5 — Torrents (2026-12-08)
 
 O recurso **não existe no v2 upstream em nenhuma plataforma** (só placeholders), então aqui ele
-diverge do upstream. Escopo escolhido: o essencial do v1, sem o editor de filtros nem a
-verificação automática. Quando o Eren fizer o dele, o nosso deve ser descartado em favor do
+diverge do upstream. Escopo escolhido: o essencial do v1, sem o editor de filtros (a verificação
+automática veio depois). Quando o Eren fizer o dele, o nosso deve ser descartado em favor do
 oficial.
 - `base/rss.cpp`: parser de RSS 2.0 (com elementos de namespace, ex. `nyaa:size`).
 - `track/torrent*`: itens do feed viram torrents (tamanho, seeders e magnet por fonte: nyaa.si,

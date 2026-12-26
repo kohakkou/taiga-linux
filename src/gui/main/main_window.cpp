@@ -22,15 +22,18 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDesktopServices>
+#include <QDir>
 #include <QFileDialog>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
-#include <QMessageBox>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <memory>
 #include <optional>
+#include <utility>
 
 #include "app/application.hpp"
 #include "base/string.hpp"
@@ -44,6 +47,7 @@
 #include "gui/main/now_playing_widget.hpp"
 #include "gui/main/status_bar.hpp"
 #include "gui/main/status_bar_controller.hpp"
+#include "gui/profile/profile_widget.hpp"
 #include "gui/search/search_widget.hpp"
 #include "gui/settings/settings.hpp"
 #include "gui/settings/settings_dialog.hpp"
@@ -65,8 +69,12 @@
 #include "sync/settings.hpp"
 #include "taiga/accounts.hpp"
 #include "taiga/settings_store.hpp"
+#include "track/library.hpp"
 #include "track/media.hpp"
+#include "track/play.hpp"
 #include "track/settings.hpp"
+#include "track/torrent_auto_check.hpp"
+#include "track/update_decision.hpp"
 #include "track/update_session.hpp"
 #include "ui_main_window.h"
 
@@ -120,18 +128,104 @@ Ui::MainWindow* MainWindow::ui() const {
 
 void MainWindow::init() {
   initActions();
+  initLibraryActions();
   initIcons();
   initTrayIcon();
   initToolbar();
   initStatusbar();
   initNavigation();
   initNowPlaying();
+  initNotifications();
   updateTitle();
+
+  if (sync::settings::onStartup()) {
+    QMetaObject::invokeMethod(this, &MainWindow::synchronize, Qt::QueuedConnection);
+  }
+}
+
+void MainWindow::initLibraryActions() {
+  connect(ui_->actionScanAvailableEpisodes, &QAction::triggered, track::library(),
+          &track::Library::scan);
+  connect(ui_->actionPlayNextEpisode, &QAction::triggered, this, &MainWindow::playNextEpisode);
+  connect(ui_->actionPlayRandomAnime, &QAction::triggered, this, &MainWindow::playRandomAnime);
+
+  // Shortcuts don't work for actions that are only in the hidden menu bar.
+  addActions({ui_->actionPlayNextEpisode, ui_->actionPlayRandomAnime});
+
+  const auto refreshFolders = [this, actions = std::make_shared<QList<QAction*>>()] {
+    qDeleteAll(*actions);
+    actions->clear();
+
+    int number = 0;
+    for (const auto& folder : track::settings::libraryFolders()) {
+      const auto path = QString::fromStdString(folder);
+      auto* action = new QAction(path, ui_->menuLibraryFolders);
+      if (++number <= 9) action->setShortcut(QKeySequence{u"Alt+%1"_s.arg(number)});
+      connect(action, &QAction::triggered, this,
+              [path] { QDesktopServices::openUrl(QUrl::fromLocalFile(path)); });
+      ui_->menuLibraryFolders->insertAction(ui_->actionAddNewFolder, action);
+      addAction(action);
+      actions->append(action);
+    }
+    if (number) {
+      actions->append(ui_->menuLibraryFolders->insertSeparator(ui_->actionAddNewFolder));
+    }
+  };
+  refreshFolders();
+  taiga::settingsStore()->observe(this, {track::settings::kLibraryFolders}, refreshFolders);
+
+  connect(track::library(), &track::Library::scanStarted, this, [this] {
+    statusBarController_->showMessage({
+        .source = StatusBarController::Source::Library,
+        .text = tr("Scanning available episodes..."),
+    });
+  });
+  connect(track::library(), &track::Library::scanFinished, this,
+          [this] { statusBarController_->clearMessage(StatusBarController::Source::Library); });
+}
+
+void MainWindow::initNotifications() {
+  connect(
+      track::media::detection(), &track::media::Detection::currentEpisodeChanged, this,
+      [this, previous = QString{}](const std::optional<track::Episode>& episode) mutable {
+        if (!episode) {
+          previous.clear();
+          return;
+        }
+
+        const auto* item = anime::db()->item(episode->animeId());
+        const auto title = QString::fromStdString(
+            item ? anime::preferredTitle(*item) : episode->element(anitomy::ElementKind::Title));
+        if (title.isEmpty()) return;
+
+        auto text = title;
+        if (episode->contains(anitomy::ElementKind::Episode)) {
+          text += u" #"_s + formatEpisodeNumbers(episode->elements(anitomy::ElementKind::Episode));
+        }
+
+        // The same episode is reported again when its details change.
+        const auto id = u"%1/%2"_s.arg(episode->animeId()).arg(text);
+        if (std::exchange(previous, id) == id) return;
+        if (isActiveWindow()) return;
+
+        if (item && gui::settings::notifyRecognized()) {
+          trayIcon_->showMessage(tr("Now playing"), text);
+        } else if (!item && gui::settings::notifyNotRecognized()) {
+          trayIcon_->showMessage(tr("Media is not recognized"), text);
+        }
+      });
+
+  connect(track::torrents::autoCheck(), &track::torrents::AutoCheck::newEpisodesFound, this,
+          [this](const int count, const bool isDownloading) {
+            const auto text = isDownloading ? tr("Downloading %1 new episode(s).").arg(count)
+                                            : tr("%1 new episode(s) can be downloaded.").arg(count);
+            trayIcon_->showMessage(tr("New torrents"), text);
+          });
 }
 
 void MainWindow::initActions() {
-  ui_->actionProfile->setToolTip(tr("Profile"));
-  ui_->actionProfile->setDisabled(true);  // placeholder
+  ui_->actionProfile->setText(tr("Statistics"));
+  ui_->actionProfile->setToolTip(tr("Statistics"));
   ui_->actionSynchronize->setToolTip(
       tr("Synchronize with %1").arg(sync::serviceName(sync::currentServiceId())));
 
@@ -140,6 +234,7 @@ void MainWindow::initActions() {
   connect(ui_->actionSettings, &QAction::triggered, this, [this]() { SettingsDialog::show(this); });
   connect(ui_->actionAbout, &QAction::triggered, this, &MainWindow::about);
   connect(ui_->actionDonate, &QAction::triggered, this, &MainWindow::donate);
+  connect(ui_->actionCheckForUpdates, &QAction::triggered, this, &MainWindow::checkForUpdates);
   connect(ui_->actionSupport, &QAction::triggered, this, &MainWindow::support);
   connect(ui_->actionProfile, &QAction::triggered, this, &MainWindow::profile);
   connect(ui_->actionDisplayWindow, &QAction::triggered, this, &MainWindow::displayWindow);
@@ -183,7 +278,7 @@ void MainWindow::initIcons() {
   ui_->actionMenu->setIcon(theme()->getIcon("menu"));
   ui_->actionPlayNextEpisode->setIcon(theme()->getIcon("skip_next"));
   ui_->actionPlayRandomAnime->setIcon(theme()->getIcon("shuffle"));
-  ui_->actionProfile->setIcon(theme()->getIcon("account_circle"));
+  ui_->actionProfile->setIcon(theme()->getIcon("bar_chart"));
   ui_->actionScanAvailableEpisodes->setIcon(theme()->getIcon("pageview"));
   ui_->actionSettings->setIcon(theme()->getIcon("settings"));
   ui_->actionSupport->setIcon(theme()->getIcon("help"));
@@ -205,6 +300,7 @@ void MainWindow::initNavigation() {
   }
 
   ui_->splitter->insertWidget(0, navigationWidget_);
+  navigationWidget_->setVisible(!session.mainWindowSidebarHidden());
 }
 
 void MainWindow::initNowPlaying() {
@@ -255,6 +351,9 @@ void MainWindow::initPage(MainWindowPage page) {
       break;
 
     case MainWindowPage::Profile:
+      qDeleteAll(ui_->profilePage->findChildren<QLabel*>());  // placeholder
+      delete ui_->profilePage->layout();
+      initPage(ui_->profilePage, new ProfileWidget(ui_->profilePage));
       break;
   }
 
@@ -379,8 +478,38 @@ void MainWindow::initToolbar() {
   {
     const auto button = static_cast<QToolButton*>(ui_->toolbar->widgetForAction(ui_->actionMenu));
     button->setPopupMode(QToolButton::InstantPopup);
-    button->setMenu([this]() {
+
+    externalLinksMenu_ = new QMenu(tr("External links"), this);
+    externalLinksMenu_->setIcon(theme()->getIcon("open_in_new"));
+    connect(externalLinksMenu_, &QMenu::aboutToShow, this, [this] {
+      externalLinksMenu_->clear();
+      for (const auto& link : gui::settings::externalLinks()) {
+        const auto line = QString::fromStdString(link);
+        const auto separator = line.indexOf(u'|');
+        if (line == u"-") {
+          externalLinksMenu_->addSeparator();
+        } else if (separator > 0) {
+          const QUrl url{line.sliced(separator + 1).trimmed()};
+          externalLinksMenu_->addAction(line.first(separator).trimmed(), this,
+                                        [url] { QDesktopServices::openUrl(url); });
+        }
+      }
+    });
+
+    auto* actionToggleSidebar = new QAction(tr("Show sidebar"), this);
+    actionToggleSidebar->setCheckable(true);
+    actionToggleSidebar->setChecked(!session.mainWindowSidebarHidden());
+    connect(actionToggleSidebar, &QAction::toggled, this, [this](const bool checked) {
+      navigationWidget_->setVisible(checked);
+      session.setMainWindowSidebarHidden(!checked);
+    });
+
+    button->setMenu([this, actionToggleSidebar] {
       auto menu = new QMenu(this);
+      menu->addMenu(ui_->menuLibrary);
+      menu->addMenu(externalLinksMenu_);
+      menu->addAction(actionToggleSidebar);
+      menu->addSeparator();
       menu->addAction(ui_->actionToggleDetection);
       menu->addAction(ui_->actionToggleSharing);
       menu->addAction(ui_->actionToggleSynchronization);
@@ -419,6 +548,13 @@ void MainWindow::initTrayIcon() {
   menu->addAction(ui_->actionDisplayWindow);
   menu->setDefaultAction(ui_->actionDisplayWindow);
   menu->addSeparator();
+  menu->addAction(ui_->actionPlayNextEpisode);
+  menu->addAction(ui_->actionPlayRandomAnime);
+  menu->addSeparator();
+  menu->addAction(ui_->actionToggleDetection);
+  menu->addAction(ui_->actionToggleSharing);
+  menu->addAction(ui_->actionToggleSynchronization);
+  menu->addSeparator();
   menu->addAction(ui_->actionSettings);
   menu->addSeparator();
   menu->addAction(ui_->actionExit);
@@ -442,6 +578,13 @@ void MainWindow::initTrayIcon() {
             const auto item = episode ? anime::db()->item(episode->animeId()) : nullptr;
             if (!item) return;
 
+            if (state.reason != track::UpdateDecision::Reason::SkipsAhead) {
+              trayIcon_->showMessage(tr("Confirm list update"),
+                                     tr("%1: do you want to update your list to episode %2?")
+                                         .arg(QString::fromStdString(anime::preferredTitle(*item)))
+                                         .arg(state.episode));
+              return;
+            }
             trayIcon_->showMessage(tr("Confirm list update"),
                                    tr("%1: episode %2 is ahead of your progress (%3).")
                                        .arg(QString::fromStdString(anime::preferredTitle(*item)))
@@ -489,10 +632,14 @@ void MainWindow::addNewFolder() {
       QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks | QFileDialog::ReadOnly;
 
   const auto directory = QFileDialog::getExistingDirectory(this, tr("Add New Folder"), "", options);
+  if (directory.isEmpty()) return;
 
-  if (!directory.isEmpty()) {
-    QMessageBox::information(this, "New Folder", directory);
-  }
+  auto folders = track::settings::libraryFolders();
+  const auto folder = QDir::toNativeSeparators(QDir::cleanPath(directory)).toStdString();
+  if (std::ranges::contains(folders, folder)) return;
+
+  folders.push_back(folder);
+  track::settings::setLibraryFolders(folders);
 }
 
 void MainWindow::navigateTo(MainWindowPage page) {
@@ -526,6 +673,35 @@ bool MainWindow::canHideToTray() const {
 
 void MainWindow::about() {
   displayAboutDialog(this);
+}
+
+void MainWindow::checkForUpdates() const {
+  // Releases of this fork. The ones of the original project don't run on Linux.
+  QDesktopServices::openUrl(QUrl("https://github.com/kohakkou/taiga-linux/releases"));
+}
+
+void MainWindow::playNextEpisode() {
+  if (track::playNextEpisodeOfLastWatched()) {
+    statusBarController_->clearMessage(StatusBarController::Source::Playback);
+    return;
+  }
+  statusBarController_->showMessage({
+      .source = StatusBarController::Source::Playback,
+      .text = tr("Could not find the next episode of the last watched anime."),
+      .spin = false,
+  });
+}
+
+void MainWindow::playRandomAnime() {
+  if (track::playRandomAnime()) {
+    statusBarController_->clearMessage(StatusBarController::Source::Playback);
+    return;
+  }
+  statusBarController_->showMessage({
+      .source = StatusBarController::Source::Playback,
+      .text = tr("Could not find any new episode to play."),
+      .spin = false,
+  });
 }
 
 void MainWindow::donate() const {

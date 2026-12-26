@@ -33,6 +33,9 @@ class ListItemDelegateCards final : public QStyledItemDelegate {
 public:
   ListItemDelegateCards(QObject* parent);
 
+  // Where the progress bar is in a card
+  static QRect progressRect(const QRect& card);
+
   void paint(QPainter* painter, const QStyleOptionViewItem& option,
              const QModelIndex& index) const override;
 

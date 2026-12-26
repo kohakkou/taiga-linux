@@ -26,6 +26,9 @@
 namespace share::settings {
 
 inline constexpr QLatin1StringView kDiscordEnabled{"sharing.discord.enabled"};
+inline constexpr QLatin1StringView kDiscordShowGroup{"sharing.discord.showGroup"};
+inline constexpr QLatin1StringView kDiscordShowTime{"sharing.discord.showTime"};
+inline constexpr QLatin1StringView kDiscordShowUsername{"sharing.discord.showUsername"};
 inline constexpr QLatin1StringView kEnabled{"sharing.enabled"};
 inline constexpr QLatin1StringView kWebhookEnabled{"sharing.webhook.enabled"};
 inline constexpr QLatin1StringView kWebhookHeaders{"sharing.webhook.headers"};
@@ -34,12 +37,18 @@ inline constexpr QLatin1StringView kWebhookUrl{"sharing.webhook.url"};
 // Turns all sharing on or off, regardless of the settings of each method
 bool enabled();
 bool discordEnabled();
+bool discordShowGroup();
+bool discordShowTime();
+bool discordShowUsername();
 bool webhookEnabled();
 std::vector<std::string> webhookHeaders();  // in "Name: value" format
 std::string webhookUrl();
 
 void setEnabled(bool enabled);
 void setDiscordEnabled(bool enabled);
+void setDiscordShowGroup(bool enabled);
+void setDiscordShowTime(bool enabled);
+void setDiscordShowUsername(bool enabled);
 void setWebhookEnabled(bool enabled);
 void setWebhookHeaders(const std::vector<std::string>& headers);
 void setWebhookUrl(const std::string& url);

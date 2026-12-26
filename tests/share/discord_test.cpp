@@ -24,7 +24,9 @@
 #include "media/anime_db.hpp"
 #include "media/anime_list.hpp"
 #include "share/discord_rpc.hpp"
+#include "share/settings.hpp"
 #include "sync/settings.hpp"
+#include "taiga/accounts.hpp"
 #include "track/episode.hpp"
 #include "utils/data_folder.hpp"
 
@@ -83,6 +85,25 @@ private slots:
     QCOMPARE(activity->smallText, u"AniList"_s);
     QCOMPARE(activity->buttons.size(), 1);
     QCOMPARE(activity->buttons[0].url, u"https://anilist.co/anime/1"_s);
+  }
+
+  void options() {
+    auto episode = makeEpisode(1, {"3"});
+    episode.addElement(anitomy::ElementKind::ReleaseGroup, "Group");
+    share::settings::setDiscordShowGroup(true);
+    share::settings::setDiscordShowTime(false);
+    share::settings::setDiscordShowUsername(true);
+    taiga::accounts()->setAnilistUsername("user");
+
+    const auto activity = share::discord::buildActivity(episode, 1700000000);
+    share::settings::setDiscordShowGroup(false);
+    share::settings::setDiscordShowTime(true);
+    share::settings::setDiscordShowUsername(false);
+
+    if (!activity) QFAIL("No activity");
+    QCOMPARE(activity->state, u"Episode 3/12 by Group"_s);
+    QCOMPARE(activity->startTime, 0);
+    QCOMPARE(activity->smallText, u"user at AniList"_s);
   }
 
   void episodeState_data() {

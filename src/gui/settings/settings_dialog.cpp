@@ -22,7 +22,9 @@
 #include "gui/settings/settings_page_accounts.hpp"
 #include "gui/settings/settings_page_advanced.hpp"
 #include "gui/settings/settings_page_application.hpp"
+#include "gui/settings/settings_page_cache.hpp"
 #include "gui/settings/settings_page_library.hpp"
+#include "gui/settings/settings_page_list.hpp"
 #include "gui/settings/settings_page_media_players.hpp"
 #include "gui/settings/settings_page_recognition.hpp"
 #include "gui/settings/settings_page_sharing.hpp"
@@ -70,7 +72,8 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent), ui_(new Ui::S
 
   addItem("account_circle", "Accounts", ui_->accountsPage);
   addItem("web_asset", "Application", ui_->applicationPage);
-  addItem("list_alt", "Anime List");
+  auto* listPage = new SettingsPageList(ui_, this);
+  addItem("list_alt", "Anime List", listPage->page());
   addItem("folder", "Library", ui_->libraryPage);
   {
     auto item = addItem("check_circle", "Recognition", ui_->recognitionPage);
@@ -84,9 +87,10 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent), ui_(new Ui::S
     addChild(item, "Downloads", torrentsPage->downloadsPage());
     addChild(item, "Filters", torrentsPage->filtersPage());
   }
+  auto* cachePage = new SettingsPageCache(ui_, this);
   {
     auto item = addItem("warning", "Advanced", ui_->advancedPage);
-    addChild(item, "Cache");
+    addChild(item, "Cache", cachePage->page());
   }
 
   ui_->treeWidget->expandAll();
@@ -126,6 +130,8 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent), ui_(new Ui::S
       new SettingsPageRecognition(ui_, this),
       new SettingsPageSharing(ui_, this),
       new SettingsPageStreaming(ui_, this),
+      cachePage,
+      listPage,
       torrentsPage,
       // clang-format on
   };

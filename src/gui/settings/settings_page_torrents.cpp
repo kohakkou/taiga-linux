@@ -29,8 +29,13 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QSpinBox>
 #include <QStackedWidget>
 #include <QVBoxLayout>
+#include <chrono>
+#include <initializer_list>
+#include <string>
+#include <vector>
 
 #include "base/string.hpp"
 #include "track/settings.hpp"
@@ -77,6 +82,15 @@ QString lineEditText(const QLineEdit* lineEdit) {
   return lineEdit->text().trimmed();
 }
 
+// Comma-separated values
+std::vector<std::string> splitList(const QLineEdit* lineEdit) {
+  std::vector<std::string> values;
+  for (const auto& value : lineEdit->text().split(u',')) {
+    if (!value.trimmed().isEmpty()) values.push_back(value.trimmed().toStdString());
+  }
+  return values;
+}
+
 }  // namespace
 
 SettingsPageTorrents::SettingsPageTorrents(Ui::SettingsDialog* ui, QDialog* dialog)
@@ -117,6 +131,25 @@ void SettingsPageTorrents::initSourcesPage() {
                         groupBox));
 
   sourcesPage_->layout()->addWidget(groupBox);
+
+  auto* checkGroupBox = new QGroupBox(tr("Automation"), sourcesPage_);
+  auto* checkForm = new QFormLayout(checkGroupBox);
+  autoCheckCheckBox_ = new QCheckBox(tr("Check for new torrents every"), checkGroupBox);
+  autoCheckIntervalSpinBox_ = new QSpinBox(checkGroupBox);
+  autoCheckIntervalSpinBox_->setRange(
+      static_cast<int>(track::settings::kTorrentAutoCheckIntervalMin.count()),
+      static_cast<int>(track::settings::kTorrentAutoCheckIntervalMax.count()));
+  autoCheckIntervalSpinBox_->setSuffix(tr(" minutes"));
+  checkForm->addRow(autoCheckCheckBox_, autoCheckIntervalSpinBox_);
+  autoDownloadCheckBox_ =
+      new QCheckBox(tr("Download new episodes, instead of only notifying"), checkGroupBox);
+  checkForm->addRow(autoDownloadCheckBox_);
+  for (QWidget* widget :
+       std::initializer_list<QWidget*>{autoCheckIntervalSpinBox_, autoDownloadCheckBox_}) {
+    widget->setEnabled(false);
+    connect(autoCheckCheckBox_, &QCheckBox::toggled, widget, &QWidget::setEnabled);
+  }
+  sourcesPage_->layout()->addWidget(checkGroupBox);
   static_cast<QVBoxLayout*>(sourcesPage_->layout())->addStretch();
 }
 
@@ -182,6 +215,14 @@ void SettingsPageTorrents::initFiltersPage() {
   }
   form->addRow(tr("Video resolution:"), resolutionComboBox_);
 
+  preferredGroupsLineEdit_ = new QLineEdit(groupBox);
+  preferredGroupsLineEdit_->setPlaceholderText(tr("e.g. SubsPlease, Erai-raws"));
+  form->addRow(tr("Preferred groups:"), preferredGroupsLineEdit_);
+
+  excludedKeywordsLineEdit_ = new QLineEdit(groupBox);
+  excludedKeywordsLineEdit_->setPlaceholderText(tr("e.g. HEVC, AV1"));
+  form->addRow(tr("Excluded words:"), excludedKeywordsLineEdit_);
+
   form->addRow(makeHint(tr("Episodes after your progress in anime that you're watching are new. "
                            "Torrents in other resolutions aren't, unless they don't say theirs."),
                         groupBox));
@@ -193,6 +234,15 @@ void SettingsPageTorrents::initFiltersPage() {
 void SettingsPageTorrents::load() {
   sourceLineEdit_->setText(QString::fromStdString(track::settings::torrentSource()));
   searchUrlLineEdit_->setText(QString::fromStdString(track::settings::torrentSearchUrl()));
+
+  autoCheckCheckBox_->setChecked(track::settings::torrentAutoCheck());
+  autoCheckIntervalSpinBox_->setValue(
+      static_cast<int>(track::settings::torrentAutoCheckInterval().count()));
+  autoDownloadCheckBox_->setChecked(track::settings::torrentAutoDownload());
+  preferredGroupsLineEdit_->setText(
+      toStringList(track::settings::torrentPreferredGroups()).join(u", "_s));
+  excludedKeywordsLineEdit_->setText(
+      toStringList(track::settings::torrentExcludedKeywords()).join(u", "_s));
 
   applicationLineEdit_->setText(
       QDir::toNativeSeparators(QString::fromStdString(track::settings::torrentApplication())));
@@ -216,6 +266,13 @@ void SettingsPageTorrents::load() {
 void SettingsPageTorrents::apply() const {
   track::settings::setTorrentSource(lineEditText(sourceLineEdit_).toStdString());
   track::settings::setTorrentSearchUrl(lineEditText(searchUrlLineEdit_).toStdString());
+
+  track::settings::setTorrentAutoCheck(autoCheckCheckBox_->isChecked());
+  track::settings::setTorrentAutoCheckInterval(
+      std::chrono::minutes{autoCheckIntervalSpinBox_->value()});
+  track::settings::setTorrentAutoDownload(autoDownloadCheckBox_->isChecked());
+  track::settings::setTorrentPreferredGroups(splitList(preferredGroupsLineEdit_));
+  track::settings::setTorrentExcludedKeywords(splitList(excludedKeywordsLineEdit_));
 
   track::settings::setTorrentApplication(
       QDir::fromNativeSeparators(lineEditText(applicationLineEdit_)).toStdString());

@@ -63,6 +63,10 @@ QByteArray Session::mainWindowGeometry() const {
   return QByteArray::fromBase64(value("mainWindow.geometry", QByteArray{}).toByteArray());
 }
 
+bool Session::mainWindowSidebarHidden() const {
+  return value("mainWindow.sidebarHidden", false).toBool();
+}
+
 bool Session::mainWindowTrayNoticeShown() const {
   return value("mainWindow.trayNoticeShown", false).toBool();
 }
@@ -149,6 +153,10 @@ void Session::setAnimeListViewMode(const gui::ListViewMode mode) const {
 
 void Session::setMainWindowGeometry(const QByteArray& geometry) const {
   setValue("mainWindow.geometry", geometry.toBase64().toStdString());
+}
+
+void Session::setMainWindowSidebarHidden(const bool hidden) const {
+  setValue("mainWindow.sidebarHidden", hidden);
 }
 
 void Session::setMainWindowTrayNoticeShown(const bool shown) const {

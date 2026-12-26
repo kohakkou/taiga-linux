@@ -19,11 +19,42 @@
 #include "settings.hpp"
 
 #include <QString>
+#include <algorithm>
+#include <array>
+#include <utility>
 
 #include "base/string.hpp"
 #include "taiga/settings_store.hpp"
 
 namespace gui::settings {
+
+namespace {
+
+constexpr std::array<std::pair<ListAction, const char*>, 6> kListActions{{
+    {ListAction::Nothing, "nothing"},
+    {ListAction::Edit, "edit"},
+    {ListAction::OpenFolder, "openFolder"},
+    {ListAction::PlayNextEpisode, "playNextEpisode"},
+    {ListAction::Details, "details"},
+    {ListAction::AnimePage, "animePage"},
+}};
+
+ListAction readAction(const QLatin1StringView key, const ListAction defaultAction) {
+  const auto slug = taiga::settingsStore()->value(key).toString().toStdString();
+  const auto it = std::ranges::find(kListActions, slug,
+                                    [](const auto& pair) { return std::string{pair.second}; });
+  return it != kListActions.end() ? it->first : defaultAction;
+}
+
+void writeAction(const QLatin1StringView key, const ListAction action) {
+  const auto it =
+      std::ranges::find(kListActions, action, &decltype(kListActions)::value_type::first);
+  if (it != kListActions.end()) {
+    taiga::settingsStore()->setValue(key, std::string{it->second});
+  }
+}
+
+}  // namespace
 
 bool closeToTray() {
   return taiga::settingsStore()->value(kCloseToTray, true).toBool();
@@ -36,8 +67,56 @@ Qt::ColorScheme colorScheme() {
   return Qt::ColorScheme::Unknown;
 }
 
+std::vector<std::string> externalLinks() {
+  if (taiga::settingsStore()->value(kExternalLinks).isValid()) {
+    return taiga::settingsStore()->stringList(kExternalLinks);
+  }
+  return {
+      "MALgraph|https://anime.plus/",
+      "-",
+      "AniChart|https://anichart.net/airing",
+      "Monthly.moe|https://www.monthly.moe/weekly",
+      "Senpai Anime Charts|https://www.senpai.moe/?mode=calendar",
+      "-",
+      "Anime Scene Search Engine|https://trace.moe/",
+      "Anime Streaming Search Engine|https://because.moe/",
+  };
+}
+
 bool hideNsfw() {
   return taiga::settingsStore()->value(kHideNsfw, true).toBool();
+}
+
+ListAction listDoubleClickAction() {
+  return readAction(kListDoubleClickAction, ListAction::Details);
+}
+
+bool listHighlightNewEpisodes() {
+  return taiga::settingsStore()->value(kListHighlightNewEpisodes, true).toBool();
+}
+
+bool listHighlightedOnTop() {
+  return taiga::settingsStore()->value(kListHighlightedOnTop, false).toBool();
+}
+
+ListAction listMiddleClickAction() {
+  return readAction(kListMiddleClickAction, ListAction::PlayNextEpisode);
+}
+
+bool listShowAiredEpisodes() {
+  return taiga::settingsStore()->value(kListShowAiredEpisodes, true).toBool();
+}
+
+bool listShowAvailableEpisodes() {
+  return taiga::settingsStore()->value(kListShowAvailableEpisodes, true).toBool();
+}
+
+bool notifyNotRecognized() {
+  return taiga::settingsStore()->value(kNotifyNotRecognized, true).toBool();
+}
+
+bool notifyRecognized() {
+  return taiga::settingsStore()->value(kNotifyRecognized, true).toBool();
 }
 
 bool startInTray() {
@@ -54,7 +133,7 @@ void setCloseToTray(const bool enabled) {
 }
 
 void setColorScheme(const Qt::ColorScheme scheme) {
-  const auto slug = [scheme]() -> std::string {
+  const auto slug = [scheme] -> std::string {
     switch (scheme) {
       default:
       case Qt::ColorScheme::Unknown:
@@ -68,8 +147,44 @@ void setColorScheme(const Qt::ColorScheme scheme) {
   taiga::settingsStore()->setValue(kColorScheme, slug);
 }
 
+void setExternalLinks(const std::vector<std::string>& links) {
+  taiga::settingsStore()->setStringList(kExternalLinks, links);
+}
+
 void setHideNsfw(const bool enabled) {
   taiga::settingsStore()->setValue(kHideNsfw, enabled);
+}
+
+void setListDoubleClickAction(const ListAction action) {
+  writeAction(kListDoubleClickAction, action);
+}
+
+void setListHighlightNewEpisodes(const bool enabled) {
+  taiga::settingsStore()->setValue(kListHighlightNewEpisodes, enabled);
+}
+
+void setListHighlightedOnTop(const bool enabled) {
+  taiga::settingsStore()->setValue(kListHighlightedOnTop, enabled);
+}
+
+void setListMiddleClickAction(const ListAction action) {
+  writeAction(kListMiddleClickAction, action);
+}
+
+void setListShowAiredEpisodes(const bool enabled) {
+  taiga::settingsStore()->setValue(kListShowAiredEpisodes, enabled);
+}
+
+void setListShowAvailableEpisodes(const bool enabled) {
+  taiga::settingsStore()->setValue(kListShowAvailableEpisodes, enabled);
+}
+
+void setNotifyNotRecognized(const bool enabled) {
+  taiga::settingsStore()->setValue(kNotifyNotRecognized, enabled);
+}
+
+void setNotifyRecognized(const bool enabled) {
+  taiga::settingsStore()->setValue(kNotifyRecognized, enabled);
 }
 
 void setStartInTray(const bool enabled) {

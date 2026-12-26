@@ -24,6 +24,7 @@
 #include <QScrollBar>
 
 #include "base/string.hpp"
+#include "gui/common/anime_list_view_base.hpp"
 #include "gui/models/anime_list_model.hpp"
 #include "gui/utils/format.hpp"
 #include "gui/utils/painter_state_saver.hpp"
@@ -41,6 +42,13 @@ ListItemDelegateCards::ListItemDelegateCards(QObject* parent) : QStyledItemDeleg
   spinnerPixmap_ = theme()->getIcon("progress_activity").pixmap(QSize(kSpinnerSize, kSpinnerSize));
 
   connect(&timerSpinner_, &QTimer::timeout, this, &ListItemDelegateCards::advanceSpinner);
+}
+
+QRect ListItemDelegateCards::progressRect(const QRect& card) {
+  QRect rect = card;
+  rect.setWidth(kPosterWidth);
+  rect.setTop(rect.bottom() - 28);
+  return rect.adjusted(4, 4, -4, -4);
 }
 
 void ListItemDelegateCards::paint(QPainter* painter, const QStyleOptionViewItem& option,
@@ -114,11 +122,9 @@ void ListItemDelegateCards::paint(QPainter* painter, const QStyleOptionViewItem&
 
   if (entry) {
     auto progressOptions = opt;
-    progressOptions.rect = rect;
-    progressOptions.rect.setWidth(kPosterWidth);
-    progressOptions.rect.setTop(progressOptions.rect.bottom() - 28);
-    progressOptions.rect.adjust(4, 4, -4, -4);
-    paintProgressBar(painter, progressOptions, item, entry);
+    progressOptions.rect = progressRect(rect);
+    paintProgressBar(painter, progressOptions, item, entry,
+                     ListViewBase::showsProgressButtons(option));
   }
 
   rect.adjust(kPosterWidth, 0, 0, 0);

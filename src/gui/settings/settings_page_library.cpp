@@ -17,11 +17,18 @@
  */
 #include "settings_page_library.hpp"
 
+#include <QCheckBox>
 #include <QDialog>
 #include <QDir>
 #include <QFileDialog>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
+#include <QSpinBox>
+#include <QVBoxLayout>
 #include <string>
 #include <vector>
 
@@ -29,6 +36,12 @@
 #include "ui_settings_dialog.h"
 
 namespace gui {
+
+namespace {
+
+constexpr qint64 kBytesPerMegabyte = 1024LL * 1024;
+
+}  // namespace
 
 SettingsPageLibrary::SettingsPageLibrary(Ui::SettingsDialog* ui, QDialog* dialog)
     : SettingsPage(ui, dialog) {
@@ -49,12 +62,49 @@ SettingsPageLibrary::SettingsPageLibrary(Ui::SettingsDialog* ui, QDialog* dialog
   connect(ui_->libraryFoldersList, &QListWidget::itemSelectionChanged, this, [this]() {
     ui_->libraryRemoveFolderButton->setEnabled(!ui_->libraryFoldersList->selectedItems().isEmpty());
   });
+
+  // Before the spacer
+  auto* pageLayout = static_cast<QVBoxLayout*>(ui_->libraryPage->layout());
+  {
+    auto* groupBox = new QGroupBox(tr("Available episodes"), ui_->libraryPage);
+    auto* form = new QFormLayout(groupBox);
+    scanOnStartupCheckBox_ = new QCheckBox(tr("Scan folders at startup"), groupBox);
+    form->addRow(scanOnStartupCheckBox_);
+    watchFoldersCheckBox_ = new QCheckBox(tr("Watch folders for changes"), groupBox);
+    watchFoldersCheckBox_->setToolTip(tr("Otherwise, folders are scanned every 30 minutes."));
+    form->addRow(watchFoldersCheckBox_);
+    minFileSizeSpinBox_ = new QSpinBox(groupBox);
+    minFileSizeSpinBox_->setRange(0, 1024);
+    minFileSizeSpinBox_->setSuffix(tr(" MB"));
+    form->addRow(tr("Ignore files smaller than:"), minFileSizeSpinBox_);
+    pageLayout->insertWidget(pageLayout->count() - 1, groupBox);
+  }
+  {
+    auto* groupBox = new QGroupBox(tr("Media player"), ui_->libraryPage);
+    auto* layout = new QHBoxLayout(groupBox);
+    mediaPlayerLineEdit_ = new QLineEdit(groupBox);
+    mediaPlayerLineEdit_->setPlaceholderText(tr("Default application"));
+    layout->addWidget(mediaPlayerLineEdit_);
+    auto* button = new QPushButton(tr("Browse..."), groupBox);
+    layout->addWidget(button);
+    connect(button, &QPushButton::clicked, this, [this] {
+      const auto path = QFileDialog::getOpenFileName(dialog_, tr("Select media player"),
+                                                     mediaPlayerLineEdit_->text());
+      if (!path.isEmpty()) mediaPlayerLineEdit_->setText(QDir::toNativeSeparators(path));
+    });
+    pageLayout->insertWidget(pageLayout->count() - 1, groupBox);
+  }
 }
 
 void SettingsPageLibrary::load() {
   for (const auto& folder : track::settings::libraryFolders()) {
     ui_->libraryFoldersList->addItem(QDir::toNativeSeparators(QString::fromStdString(folder)));
   }
+  scanOnStartupCheckBox_->setChecked(track::settings::libraryScanOnStartup());
+  watchFoldersCheckBox_->setChecked(track::settings::libraryWatchFolders());
+  minFileSizeSpinBox_->setValue(
+      static_cast<int>(track::settings::libraryMinFileSize() / kBytesPerMegabyte));
+  mediaPlayerLineEdit_->setText(QString::fromStdString(track::settings::mediaPlayer()));
 }
 
 void SettingsPageLibrary::apply() const {
@@ -64,6 +114,10 @@ void SettingsPageLibrary::apply() const {
     folders.push_back(ui_->libraryFoldersList->item(i)->text().toStdString());
   }
   track::settings::setLibraryFolders(folders);
+  track::settings::setLibraryScanOnStartup(scanOnStartupCheckBox_->isChecked());
+  track::settings::setLibraryWatchFolders(watchFoldersCheckBox_->isChecked());
+  track::settings::setLibraryMinFileSize(minFileSizeSpinBox_->value() * kBytesPerMegabyte);
+  track::settings::setMediaPlayer(mediaPlayerLineEdit_->text().trimmed().toStdString());
 }
 
 }  // namespace gui

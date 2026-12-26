@@ -27,7 +27,6 @@
 #include "gui/models/anime_list_model.hpp"
 #include "gui/models/anime_list_proxy_model.hpp"
 #include "gui/utils/painters.hpp"
-#include "track/play.hpp"
 
 namespace gui {
 
@@ -85,7 +84,7 @@ void ListView::keyPressEvent(QKeyEvent* event) {
   if (event->key() == Qt::Key::Key_Return || event->key() == Qt::Key::Key_Enter) {
     const auto indexes = selectionModel()->selectedRows();
     for (const auto& index : indexes) {
-      base_->showMediaDialog(index);
+      base_->onDoubleClicked(index);
     }
     return;
   }
@@ -98,11 +97,7 @@ void ListView::mousePressEvent(QMouseEvent* event) {
     const QModelIndex index = indexAt(event->pos());
     if (index.isValid()) {
       setCurrentIndex(index);
-      if (base_->context() == AnimeListContext::Search) {
-        base_->openAnimePage(index);
-      } else {
-        base_->playNextEpisode(index);
-      }
+      base_->onMiddleClicked(index);
       return;
     }
   }

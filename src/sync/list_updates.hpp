@@ -27,8 +27,12 @@ struct Entry;
 namespace sync {
 
 // Saves the entry locally and queues it for synchronization. `time` is when the change was made.
-// Watching a new episode is added to history.
+// Watching more episodes is added to history.
 void saveEntry(anime::list::Entry entry, std::time_t time = std::time(nullptr));
+
+// Changes the number of episodes watched. Going forward is the same as watching the episode, while
+// going back also removes the last one from history.
+void changeWatchedEpisodes(const int animeId, const int number);
 
 // Marks the entry and queues the removal.
 void removeEntry(const int animeId);

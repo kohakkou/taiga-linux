@@ -71,9 +71,10 @@ std::vector<Torrent> fromFeed(const rss::Feed& feed, Source source);
 // Recognizes the anime and the episode of each torrent, and marks the new episodes
 void examine(std::vector<Torrent>& torrents);
 
-// One torrent for each new episode: the one with the most seeders, or the first one in the feed.
-// Batches are left out, since they would download episodes that other torrents have too, and so are
-// episodes that were downloaded from another torrent in the list.
+// One torrent for each new episode: the one from the most preferred release group, then the one
+// with the most seeders, or the first one in the feed. Batches are left out, since they would
+// download episodes that other torrents have too, and so are episodes that were downloaded from
+// another torrent in the list.
 std::vector<Torrent> selectNewEpisodes(const std::vector<Torrent>& torrents);
 
 // What to hand over to the BitTorrent client: the magnet link if preferred and available

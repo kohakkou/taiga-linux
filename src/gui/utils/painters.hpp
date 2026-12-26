@@ -39,8 +39,10 @@ constexpr qreal kSpinnerDegreesPerTick = 12.0;
 
 void paintEmptyListText(QAbstractScrollArea* area, const QString& text);
 
+// Includes which episodes are aired and available. `showButtons` adds the buttons that change the
+// number of episodes watched (see `progressButtons`).
 void paintProgressBar(QPainter* painter, const QStyleOption& option, const anime::Details* anime,
-                      const anime::list::Entry* entry);
+                      const anime::list::Entry* entry, bool showButtons = false);
 
 // Draws `pixmap` rotated by `angle` degrees around `center`.
 void paintSpinner(QPainter* painter, const QPixmap& pixmap, const QPointF& center, qreal angle);

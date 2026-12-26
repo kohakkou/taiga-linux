@@ -19,13 +19,21 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QGroupBox>
+#include <QLabel>
+#include <QPlainTextEdit>
 #include <QSystemTrayIcon>
+#include <QVBoxLayout>
 #include <algorithm>
+#include <string>
+#include <vector>
 
 #include "base/string.hpp"
+#include "gui/platforms/autostart.hpp"
 #include "gui/settings/settings.hpp"
 #include "media/anime.hpp"
 #include "media/settings.hpp"
+#include "sync/settings.hpp"
 #include "ui_settings_dialog.h"
 
 namespace gui {
@@ -53,6 +61,33 @@ SettingsPageApplication::SettingsPageApplication(Ui::SettingsDialog* ui, QDialog
         static_cast<anime::TitleLanguage>(ui_->titleLanguageComboBox->currentData().toInt());
     ui_->titleLanguageHintLabel->setText(tr("e.g. %1").arg(titleExamples(language)));
   });
+
+  // Before the spacer
+  auto* pageLayout = static_cast<QVBoxLayout*>(ui_->applicationPage->layout());
+  {
+    auto* groupBox = new QGroupBox(tr("Startup"), ui_->applicationPage);
+    auto* layout = new QVBoxLayout(groupBox);
+    autostartCheckBox_ = new QCheckBox(tr("Start automatically at login"), groupBox);
+    autostartCheckBox_->setEnabled(isAutostartSupported());
+    layout->addWidget(autostartCheckBox_);
+    syncOnStartupCheckBox_ = new QCheckBox(tr("Synchronize anime list at startup"), groupBox);
+    layout->addWidget(syncOnStartupCheckBox_);
+    pageLayout->insertWidget(pageLayout->count() - 1, groupBox);
+  }
+  {
+    auto* groupBox = new QGroupBox(tr("External links"), ui_->applicationPage);
+    auto* layout = new QVBoxLayout(groupBox);
+    externalLinksEdit_ = new QPlainTextEdit(groupBox);
+    externalLinksEdit_->setLineWrapMode(QPlainTextEdit::NoWrap);
+    externalLinksEdit_->setFixedHeight(120);
+    layout->addWidget(externalLinksEdit_);
+    auto* hint = new QLabel(
+        tr("Shown in the main menu. One link per line, e.g. Name|https://example.com"), groupBox);
+    hint->setEnabled(false);
+    hint->setWordWrap(true);
+    layout->addWidget(hint);
+    pageLayout->insertWidget(pageLayout->count() - 1, groupBox);
+  }
 }
 
 void SettingsPageApplication::load() {
@@ -74,6 +109,9 @@ void SettingsPageApplication::load() {
         std::max(0, combo->findData(static_cast<int>(anime::settings::titleLanguage()))));
   }
   ui_->hideNsfwCheckBox->setChecked(gui::settings::hideNsfw());
+  autostartCheckBox_->setChecked(isAutostartEnabled());
+  syncOnStartupCheckBox_->setChecked(sync::settings::onStartup());
+  externalLinksEdit_->setPlainText(toStringList(gui::settings::externalLinks()).join(u'\n'));
   {
     ui_->closeToTrayCheckBox->setChecked(gui::settings::closeToTray());
     ui_->startInTrayCheckBox->setChecked(gui::settings::startInTray());
@@ -92,6 +130,17 @@ void SettingsPageApplication::apply() const {
       static_cast<anime::TitleLanguage>(ui_->titleLanguageComboBox->currentData().toInt()));
 
   gui::settings::setHideNsfw(ui_->hideNsfwCheckBox->isChecked());
+
+  if (autostartCheckBox_->isChecked() != isAutostartEnabled()) {
+    setAutostartEnabled(autostartCheckBox_->isChecked());
+  }
+  sync::settings::setOnStartup(syncOnStartupCheckBox_->isChecked());
+
+  std::vector<std::string> links;
+  for (const auto& line : externalLinksEdit_->toPlainText().split(u'\n')) {
+    if (!line.trimmed().isEmpty()) links.push_back(line.trimmed().toStdString());
+  }
+  if (links != gui::settings::externalLinks()) gui::settings::setExternalLinks(links);
 
   gui::settings::setCloseToTray(ui_->closeToTrayCheckBox->isChecked());
   gui::settings::setStartInTray(ui_->startInTrayCheckBox->isChecked());

@@ -65,6 +65,8 @@ QString formatFuzzyDateRange(const base::FuzzyDate& from, const base::FuzzyDate&
                              const QString& placeholder = "?");
 QString formatAsRelativeTime(const qint64 time, const QString& placeholder = "Unknown");
 QString formatDuration(base::Duration duration);
+// e.g. "3 days 4 hours 5 minutes"
+QString formatLongDuration(std::chrono::minutes duration);
 QString formatTimestamp(const qint64 time);
 QString formatTransferProgress(const qint64 current, const qint64 total);
 

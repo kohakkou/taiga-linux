@@ -121,6 +121,30 @@ private slots:
     QVERIFY(anime::history()->items().isEmpty());
   }
 
+  void changeWatchedEpisodes() {
+    anime::db()->updateItem(anime::Details{.id = 1, .episodeCount = 4});
+    anime::db()->updateEntry(Entry{
+        .id = 10, .animeId = 1, .watchedEpisodes = 2, .status = anime::list::Status::Watching});
+
+    sync::changeWatchedEpisodes(1, 3);
+    QCOMPARE(anime::db()->entry(1)->watchedEpisodes, 3);
+    QCOMPARE(anime::history()->items().size(), 1);
+    QCOMPARE(sync::queue()->currentItem()->dirty & Field::Episode, Field::Episode);
+
+    // Undone, as if it were a mistake
+    sync::changeWatchedEpisodes(1, 2);
+    QCOMPARE(anime::db()->entry(1)->watchedEpisodes, 2);
+    QVERIFY(anime::history()->items().isEmpty());
+
+    sync::changeWatchedEpisodes(1, 5);
+    sync::changeWatchedEpisodes(1, -1);
+    QCOMPARE(anime::db()->entry(1)->watchedEpisodes, 2);
+
+    sync::changeWatchedEpisodes(1, 4);
+    QCOMPARE(anime::db()->entry(1)->status, anime::list::Status::Completed);
+    anime::db()->deleteItem(1);
+  }
+
   void saveEntryPendingDelete() {
     anime::db()->updateEntry(Entry{.id = 10, .animeId = 1, .watchedEpisodes = 3});
     sync::removeEntry(1);

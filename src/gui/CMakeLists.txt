@@ -21,6 +21,8 @@ target_sources(taiga-gui PRIVATE
 	common/clickable_label.hpp
 	common/combobox.cpp
 	common/combobox.hpp
+	common/episode_progress.cpp
+	common/episode_progress.hpp
 	common/header_view.cpp
 	common/header_view.hpp
 	common/page_widget.cpp
@@ -33,6 +35,8 @@ target_sources(taiga-gui PRIVATE
 	history/history_widget.cpp
 	history/history_widget.hpp
 
+	library/library_actions.cpp
+	library/library_actions.hpp
 	library/library_menu.cpp
 	library/library_menu.hpp
 	library/library_widget.cpp
@@ -80,6 +84,14 @@ target_sources(taiga-gui PRIVATE
 	models/torrent_model.cpp
 	models/torrent_model.hpp
 
+	platforms/autostart.cpp
+	platforms/autostart.hpp
+
+	profile/profile_widget.cpp
+	profile/profile_widget.hpp
+	profile/score_chart.cpp
+	profile/score_chart.hpp
+
 	search/search_widget.cpp
 	search/search_widget.hpp
 
@@ -95,8 +107,12 @@ target_sources(taiga-gui PRIVATE
 	settings/settings_page_advanced.hpp
 	settings/settings_page_application.cpp
 	settings/settings_page_application.hpp
+	settings/settings_page_cache.cpp
+	settings/settings_page_cache.hpp
 	settings/settings_page_library.cpp
 	settings/settings_page_library.hpp
+	settings/settings_page_list.cpp
+	settings/settings_page_list.hpp
 	settings/settings_page_media_players.cpp
 	settings/settings_page_media_players.hpp
 	settings/settings_page_recognition.cpp
@@ -117,6 +133,8 @@ target_sources(taiga-gui PRIVATE
 	utils/format.hpp
 	utils/image_provider.cpp
 	utils/image_provider.hpp
+	utils/local_data.cpp
+	utils/local_data.hpp
 	utils/painter_state_saver.hpp
 	utils/painters.cpp
 	utils/painters.hpp

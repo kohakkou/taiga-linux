@@ -40,7 +40,9 @@ public:
 
   void popup();
 
-private slots:
+  bool isInList() const;
+
+public slots:
   void addToList(const anime::list::Status status) const;
   void clearDateCompleted() const;
   void clearDateStarted() const;
@@ -81,7 +83,6 @@ private:
   void addMetaItems();
 
   bool isBatch() const;
-  bool isInList() const;
   bool canMatchNowPlaying() const;
 
   const ListEntry* getEntry(int id) const;

@@ -19,6 +19,9 @@
 #include "gui/models/anime_list_proxy_model.hpp"
 
 #include <QAbstractItemModelTester>
+#include <QFile>
+#include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 #include <memory>
 
@@ -27,6 +30,8 @@
 #include "media/anime_db.hpp"
 #include "media/anime_list.hpp"
 #include "media/anime_season.hpp"
+#include "track/library.hpp"
+#include "track/settings.hpp"
 #include "utils/data_folder.hpp"
 
 using namespace Qt::Literals::StringLiterals;
@@ -168,6 +173,30 @@ private slots:
     proxy_->sort(AnimeListModel::ColumnType, Qt::DescendingOrder);
     QCOMPARE(titles(), (QStringList{u"Kimi no Na wa."_s, u"Adult"_s, u"Sousou no Frieren"_s,
                                     u"Fullmetal Alchemist"_s, u"Steins;Gate"_s}));
+  }
+
+  void newEpisodesOnTop() {
+    const QTemporaryDir folder;
+    QFile file{folder.filePath(u"Steins;Gate - 01.mkv"_s)};
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.close();
+
+    constexpr int id = 2;
+    anime::db()->updateEntry(ListEntry{.animeId = id, .status = Status::Watching});
+    const QSignalSpy spy{track::library(), &track::Library::scanFinished};
+    track::settings::setLibraryMinFileSize(0);
+    track::settings::setLibraryFolders({folder.path().toStdString()});
+    track::library()->scan();
+    QTRY_VERIFY(spy.count() > 0);
+    QVERIFY(track::library()->isNextEpisodeAvailable(id));
+
+    const auto title = u"Steins;Gate"_s;
+    proxy_->sort(AnimeListModel::ColumnTitle, Qt::AscendingOrder);
+    QVERIFY(titles().first() != title);
+    proxy_->setNewEpisodesOnTop(true);
+    QCOMPARE(titles().first(), title);
+    proxy_->sort(AnimeListModel::ColumnTitle, Qt::DescendingOrder);
+    QCOMPARE(titles().first(), title);
   }
 
   void followsDatabase() {

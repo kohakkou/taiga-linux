@@ -23,7 +23,6 @@
 #include <QGuiApplication>
 #include <QInputDialog>
 #include <QItemSelectionModel>
-#include <QMessageBox>
 #include <QUrl>
 #include <QUrlQuery>
 #include <algorithm>
@@ -31,10 +30,9 @@
 #include <limits>
 #include <ranges>
 
-#include "base/log.hpp"
 #include "base/string.hpp"
+#include "gui/library/library_actions.hpp"
 #include "gui/main/main_window.hpp"
-#include "gui/main/status_bar_controller.hpp"
 #include "gui/media/media_dialog.hpp"
 #include "gui/utils/format.hpp"
 #include "gui/utils/rating.hpp"
@@ -49,8 +47,6 @@
 #include "sync/service.hpp"
 #include "track/media.hpp"
 #include "track/play.hpp"
-#include "track/scanner.hpp"
-#include "track/settings.hpp"
 #include "track/torrent_feed.hpp"
 
 namespace gui {
@@ -222,55 +218,15 @@ void MediaMenu::matchNowPlaying() const {
 }
 
 void MediaMenu::openFolder() const {
-  const auto& item = items_.front();
-
-  for (const auto& path : track::settings::libraryFolders()) {
-    const auto folder = track::findFolder(QString::fromStdString(path), item.id);
-    if (folder) {
-      qDebug() << "Found folder:" << *folder;
-      QDesktopServices::openUrl(QUrl::fromLocalFile(*folder));
-      return;
-    }
-  }
-
-  QMessageBox::information(nullptr, tr("Open Folder"),
-                           tr("Could not find folder for %1.").arg(anime::preferredTitle(item)));
+  openAnimeFolder(items_.front().id);
 }
 
 void MediaMenu::playEpisode(int number) const {
-  const auto& item = items_.front();
-
-  if (track::playEpisode(item.id, number)) {
-    mainWindow()->statusBarController()->clearMessage(StatusBarController::Source::Playback);
-    return;
-  }
-
-  mainWindow()->statusBarController()->showMessage({
-      .source = StatusBarController::Source::Playback,
-      .text = tr("Could not find episode #%1 (%2).").arg(number).arg(anime::preferredTitle(item)),
-      .spin = false,
-  });
+  gui::playEpisode(items_.front().id, number);
 }
 
 void MediaMenu::playRandomEpisode() const {
-  const auto& item = items_.front();
-  const auto number = track::randomEpisodeNumber(item.id);
-
-  if (!number) {
-    mainWindow()->statusBarController()->clearMessage(StatusBarController::Source::Playback);
-    return;
-  }
-
-  if (track::playEpisode(item.id, *number)) {
-    mainWindow()->statusBarController()->clearMessage(StatusBarController::Source::Playback);
-    return;
-  }
-
-  mainWindow()->statusBarController()->showMessage({
-      .source = StatusBarController::Source::Playback,
-      .text = tr("Could not find episode #%1 (%2).").arg(*number).arg(anime::preferredTitle(item)),
-      .spin = false,
-  });
+  if (const auto number = track::randomEpisodeNumber(items_.front().id)) playEpisode(*number);
 }
 
 void MediaMenu::refresh() const {
@@ -595,7 +551,8 @@ void MediaMenu::addListItems() {
 
 void MediaMenu::addLibraryItems() {
   // Open folder
-  addAction(theme()->getIcon("folder"), tr("Open folder"), this, &MediaMenu::openFolder);
+  addAction(theme()->getIcon("folder"), tr("Open folder"), tr("Ctrl+O"), this,
+            &MediaMenu::openFolder);
 
   if (isBatch()) return;
 
@@ -669,7 +626,8 @@ void MediaMenu::addMetaItems() {
   addMenu([this]() {
     auto menu = new QMenu(tr("Copy"), this);
     menu->setIcon(theme()->getIcon("content_copy"));
-    menu->addAction(isBatch() ? tr("Titles") : tr("Title"), this, &MediaMenu::copyTitles);
+    menu->addAction(isBatch() ? tr("Titles") : tr("Title"), tr("Ctrl+C"), this,
+                    &MediaMenu::copyTitles);
     menu->addAction(isBatch() ? tr("Links") : tr("Link"), this, &MediaMenu::copyLinks);
     return menu;
   }());

@@ -19,15 +19,22 @@
 #pragma once
 
 #include <QAbstractItemView>
+#include <QHelpEvent>
+#include <QKeyEvent>
+#include <QMouseEvent>
 #include <QObject>
+#include <QStyleOptionViewItem>
 #include <QTreeWidget>
+#include <memory>
 
 #include "gui/common/anime_list_context.hpp"
+#include "gui/settings/settings.hpp"
 
 namespace gui {
 
 class AnimeListModel;
 class AnimeListProxyModel;
+class MediaMenu;
 
 enum class ListViewMode {
   List,
@@ -42,6 +49,9 @@ public:
   ListViewBase(QWidget* parent, QAbstractItemView* view, AnimeListModel* model,
                AnimeListProxyModel* proxyModel, AnimeListContext context);
 
+  // Whether the item is under the cursor, and isn't one of many that are selected
+  static bool showsProgressButtons(const QStyleOptionViewItem& option);
+
   AnimeListContext context() const {
     return context_;
   }
@@ -49,12 +59,25 @@ public:
 public slots:
   void filterByText(const QString& text);
   void openAnimePage(const QModelIndex& index);
-  void playNextEpisode(const QModelIndex& index);
+  void onDoubleClicked(const QModelIndex& index);
+  void onMiddleClicked(const QModelIndex& index);
   void showMediaDialog(const QModelIndex& index);
   void showMediaMenu();
   void updateSelectionStatus(const QItemSelection& selected, const QItemSelection& deselected);
 
+protected:
+  bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
+  enum class ProgressPart { None, Bar, Decrement, Increment };
+
+  void changeSelectedEpisodes(int change);
+  bool handleKey(const QKeyEvent* event);
+  bool handleMouse(const QMouseEvent* event);
+  bool handleToolTip(const QHelpEvent* event);
+  ProgressPart progressPartAt(const QPoint& pos) const;
+  void runAction(settings::ListAction action, const QModelIndex& index);
+  std::unique_ptr<MediaMenu> selectionMenu();
   QModelIndexList selectedIndexes();
 
   AnimeListModel* model_ = nullptr;

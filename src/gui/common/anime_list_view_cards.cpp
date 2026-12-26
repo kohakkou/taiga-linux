@@ -44,6 +44,7 @@ ListViewCards::ListViewCards(QWidget* parent, AnimeListModel* model,
 
   setViewMode(QListView::ViewMode::IconMode);
   setResizeMode(QListView::ResizeMode::Adjust);
+  setMovement(QListView::Movement::Static);
   setSpacing(16);
   setUniformItemSizes(true);
   setWordWrap(true);
@@ -53,7 +54,7 @@ void ListViewCards::keyPressEvent(QKeyEvent* event) {
   if (event->key() == Qt::Key::Key_Return || event->key() == Qt::Key::Key_Enter) {
     const auto indexes = selectionModel()->selectedIndexes();
     for (const auto& index : indexes) {
-      base_->showMediaDialog(index);
+      base_->onDoubleClicked(index);
     }
     return;
   }
@@ -66,11 +67,7 @@ void ListViewCards::mousePressEvent(QMouseEvent* event) {
     const QModelIndex index = indexAt(event->pos());
     if (index.isValid()) {
       setCurrentIndex(index);
-      if (base_->context() == AnimeListContext::Search) {
-        base_->openAnimePage(index);
-      } else {
-        base_->playNextEpisode(index);
-      }
+      base_->onMiddleClicked(index);
       return;
     }
   }

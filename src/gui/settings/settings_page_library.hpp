@@ -19,6 +19,10 @@
 
 #include "gui/settings/settings_page.hpp"
 
+class QCheckBox;
+class QLineEdit;
+class QSpinBox;
+
 namespace gui {
 
 class SettingsPageLibrary final : public SettingsPage {
@@ -31,6 +35,12 @@ public:
 
   void load() override;
   void apply() const override;
+
+private:
+  QCheckBox* scanOnStartupCheckBox_ = nullptr;
+  QCheckBox* watchFoldersCheckBox_ = nullptr;
+  QLineEdit* mediaPlayerLineEdit_ = nullptr;
+  QSpinBox* minFileSizeSpinBox_ = nullptr;
 };
 
 }  // namespace gui

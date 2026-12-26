@@ -76,11 +76,31 @@ std::optional<std::pair<int, int>> episodeRange(const Torrent& torrent, const An
   return std::nullopt;
 }
 
-bool isNewEpisode(const Torrent& torrent, const std::string& resolution) {
+bool containsAny(const std::string& text, const std::vector<std::string>& keywords) {
+  const auto string = QString::fromStdString(text);
+  return std::ranges::any_of(keywords, [&string](const std::string& keyword) {
+    return string.contains(QString::fromStdString(keyword), Qt::CaseInsensitive);
+  });
+}
+
+// Position in the list of preferred groups, or after all of them
+qsizetype groupRank(const Torrent& torrent, const std::vector<std::string>& preferredGroups) {
+  const auto group =
+      QString::fromStdString(torrent.episode.element(anitomy::ElementKind::ReleaseGroup));
+  const auto it = std::ranges::find_if(preferredGroups, [&group](const std::string& preferred) {
+    return group.compare(QString::fromStdString(preferred), Qt::CaseInsensitive) == 0;
+  });
+  return std::distance(preferredGroups.begin(), it);
+}
+
+bool isNewEpisode(const Torrent& torrent, const std::string& resolution,
+                  const std::vector<std::string>& excludedKeywords) {
   if (torrent.downloaded) return false;
 
   const auto id = torrent.episode.animeId();
   if (id == anime::kUnknownId) return false;
+
+  if (containsAny(torrent.title, excludedKeywords)) return false;
 
   const auto* entry = anime::db()->entry(id);
   const auto* anime = anime::db()->item(id);
@@ -230,6 +250,7 @@ std::vector<Torrent> fromFeed(const rss::Feed& feed, const Source source) {
 
 void examine(std::vector<Torrent>& torrents) {
   const auto resolution = normalizeResolution(settings::torrentResolution());
+  const auto excludedKeywords = settings::torrentExcludedKeywords();
 
   for (auto& torrent : torrents) {
     torrent.episode = recognition::parse(torrent.title);
@@ -240,16 +261,24 @@ void examine(std::vector<Torrent>& torrents) {
                     QString::fromStdString(torrent.title).contains(u"batch", Qt::CaseInsensitive);
 
     torrent.downloaded = history::contains(torrent.title);
-    torrent.newEpisode = isNewEpisode(torrent, resolution);
+    torrent.newEpisode = isNewEpisode(torrent, resolution, excludedKeywords);
   }
 }
 
 std::vector<Torrent> selectNewEpisodes(const std::vector<Torrent>& torrents) {
+  const auto preferredGroups = settings::torrentPreferredGroups();
   std::vector<Torrent> selected;
 
   // Only single-episode anime have new episodes without a number
   const auto range = [](const Torrent& torrent) {
     return torrent.episode.episodeNumberRange().value_or(std::pair{1, 1});
+  };
+
+  const auto isBetter = [&preferredGroups](const Torrent& a, const Torrent& b) {
+    const auto rankA = groupRank(a, preferredGroups);
+    const auto rankB = groupRank(b, preferredGroups);
+    if (rankA != rankB) return rankA < rankB;
+    return a.seeders.value_or(0) > b.seeders.value_or(0);
   };
 
   for (const auto& torrent : torrents) {
@@ -270,7 +299,7 @@ std::vector<Torrent> selectNewEpisodes(const std::vector<Torrent>& torrents) {
 
     if (it == selected.end()) {
       selected.push_back(torrent);
-    } else if (torrent.seeders.value_or(0) > it->seeders.value_or(0)) {
+    } else if (isBetter(torrent, *it)) {
       *it = torrent;
     }
   }

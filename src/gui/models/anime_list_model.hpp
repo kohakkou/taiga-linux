@@ -24,6 +24,8 @@
 #include "media/anime.hpp"
 #include "media/anime_list.hpp"
 
+class QMimeData;
+
 namespace gui {
 
 enum class AnimeListItemDataRole {
@@ -62,6 +64,10 @@ public:
   QVariant headerData(int section, Qt::Orientation orientation, int role) const override;
   Qt::ItemFlags flags(const QModelIndex& index) const override;
 
+  // IDs of the dragged anime, see `animeIdsFromMimeData`
+  QStringList mimeTypes() const override;
+  QMimeData* mimeData(const QModelIndexList& indexes) const override;
+
   const Anime* getAnime(const QModelIndex& index) const;
   const ListEntry* getListEntry(const QModelIndex& index) const;
 
@@ -69,10 +75,15 @@ public:
 
 private:
   QList<int> ids_;
+  int playingId_ = 0;
 
 private slots:
   void refreshRow(int id);
   void deleteRow(int id);
+  void refreshAll();
+  void updateVisibleRow(int id);
 };
+
+QList<int> animeIdsFromMimeData(const QMimeData* mimeData);
 
 }  // namespace gui

@@ -62,6 +62,8 @@ private slots:
   void init() {
     track::settings::setTorrentResolution({});
     track::settings::setTorrentUseMagnet(false);
+    track::settings::setTorrentExcludedKeywords({});
+    track::settings::setTorrentPreferredGroups({});
   }
 
   void sourceFromHost_data() {
@@ -310,6 +312,32 @@ private slots:
 
     QCOMPARE(selected.size(), 1);
     QCOMPARE(selected.front().title, "[B] Series - 08 [1080p].mkv");
+  }
+
+  void selectFromPreferredGroup() {
+    std::vector<Torrent> torrents{
+        makeTorrent(u"[A] Series - 04 [1080p].mkv"_s, 50),
+        makeTorrent(u"[B] Series - 04 [1080p].mkv"_s, 5),
+        makeTorrent(u"[C] Series - 04 [1080p].mkv"_s, 10),
+    };
+    track::settings::setTorrentPreferredGroups({"b", "C"});
+    track::torrents::examine(torrents);
+
+    const auto selected = track::torrents::selectNewEpisodes(torrents);
+    QCOMPARE(selected.size(), 1);
+    QCOMPARE(selected.at(0).title, "[B] Series - 04 [1080p].mkv");
+  }
+
+  void excludedKeywords() {
+    std::vector<Torrent> torrents{
+        makeTorrent(u"[A] Series - 04 [1080p][HEVC].mkv"_s),
+        makeTorrent(u"[A] Series - 04 [1080p].mkv"_s),
+    };
+    track::settings::setTorrentExcludedKeywords({"hevc"});
+    track::torrents::examine(torrents);
+
+    QVERIFY(!torrents.at(0).newEpisode);
+    QVERIFY(torrents.at(1).newEpisode);
   }
 
   void downloadLink() {

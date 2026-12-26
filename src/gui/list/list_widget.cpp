@@ -37,8 +37,10 @@
 #include "gui/main/status_bar_controller.hpp"
 #include "gui/models/anime_list_model.hpp"
 #include "gui/models/anime_list_proxy_model.hpp"
+#include "gui/settings/settings.hpp"
 #include "gui/utils/session.hpp"
 #include "gui/utils/theme.hpp"
+#include "taiga/settings_store.hpp"
 
 namespace gui {
 
@@ -52,6 +54,15 @@ ListWidget::ListWidget(QWidget* parent)
   proxyModel_->setSecondarySort(session.animeListSecondarySortColumn(),
                                 session.animeListSecondarySortOrder());
   proxyModel_->sort(session.animeListSortColumn(), session.animeListSortOrder());
+
+  const auto applySettings = [this] {
+    proxyModel_->setNewEpisodesOnTop(gui::settings::listHighlightNewEpisodes() &&
+                                     gui::settings::listHighlightedOnTop());
+  };
+  applySettings();
+  taiga::settingsStore()->observe(
+      this, {gui::settings::kListHighlightNewEpisodes, gui::settings::kListHighlightedOnTop},
+      applySettings);
 
   initToolbar();
   setViewMode(session.animeListViewMode());

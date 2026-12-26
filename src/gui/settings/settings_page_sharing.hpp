@@ -19,6 +19,8 @@
 
 #include "gui/settings/settings_page.hpp"
 
+class QCheckBox;
+
 namespace gui {
 
 class SettingsPageSharing final : public SettingsPage {
@@ -31,6 +33,11 @@ public:
 
   void load() override;
   void apply() const override;
+
+private:
+  QCheckBox* discordGroupCheckBox_ = nullptr;
+  QCheckBox* discordTimeCheckBox_ = nullptr;
+  QCheckBox* discordUsernameCheckBox_ = nullptr;
 };
 
 }  // namespace gui

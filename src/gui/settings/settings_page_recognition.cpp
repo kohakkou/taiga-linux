@@ -18,10 +18,13 @@
 #include "settings_page_recognition.hpp"
 
 #include <QCheckBox>
+#include <QGroupBox>
 #include <QRadioButton>
 #include <QSpinBox>
+#include <QVBoxLayout>
 #include <chrono>
 
+#include "gui/settings/settings.hpp"
 #include "track/settings.hpp"
 #include "track/update_trigger.hpp"
 #include "ui_settings_dialog.h"
@@ -32,6 +35,20 @@ SettingsPageRecognition::SettingsPageRecognition(Ui::SettingsDialog* ui, QDialog
     : SettingsPage(ui, dialog) {
   ui_->updateDelaySpinBox->setRange(static_cast<int>(track::settings::kUpdateDelayMin.count()),
                                     static_cast<int>(track::settings::kUpdateDelayMax.count()));
+
+  askToConfirmCheckBox_ = new QCheckBox(tr("Ask to confirm"), ui_->updateGroupBox);
+  ui_->updateGroupBox->layout()->addWidget(askToConfirmCheckBox_);
+
+  // Before the spacer
+  auto* pageLayout = static_cast<QVBoxLayout*>(ui_->recognitionPage->layout());
+  auto* groupBox = new QGroupBox(tr("Notifications"), ui_->recognitionPage);
+  auto* layout = new QVBoxLayout(groupBox);
+  notifyRecognizedCheckBox_ = new QCheckBox(tr("Notify when an episode is recognized"), groupBox);
+  layout->addWidget(notifyRecognizedCheckBox_);
+  notifyNotRecognizedCheckBox_ =
+      new QCheckBox(tr("Notify when an episode isn't recognized"), groupBox);
+  layout->addWidget(notifyNotRecognizedCheckBox_);
+  pageLayout->insertWidget(pageLayout->count() - 1, groupBox);
 }
 
 void SettingsPageRecognition::load() {
@@ -43,6 +60,9 @@ void SettingsPageRecognition::load() {
   (onPlayerClose ? ui_->updateOnPlayerCloseRadioButton : ui_->updateAfterDelayRadioButton)
       ->setChecked(true);
   ui_->updatePauseWhenUnfocusedCheckBox->setChecked(track::settings::updatePauseWhenUnfocused());
+  askToConfirmCheckBox_->setChecked(track::settings::updateAskToConfirm());
+  notifyNotRecognizedCheckBox_->setChecked(gui::settings::notifyNotRecognized());
+  notifyRecognizedCheckBox_->setChecked(gui::settings::notifyRecognized());
   ui_->updateLibraryOnlyCheckBox->setChecked(track::settings::updateLibraryOnly());
 }
 
@@ -54,6 +74,9 @@ void SettingsPageRecognition::apply() const {
                                         ? track::UpdateTrigger::OnPlayerClose
                                         : track::UpdateTrigger::AfterDelay);
   track::settings::setUpdatePauseWhenUnfocused(ui_->updatePauseWhenUnfocusedCheckBox->isChecked());
+  track::settings::setUpdateAskToConfirm(askToConfirmCheckBox_->isChecked());
+  gui::settings::setNotifyNotRecognized(notifyNotRecognizedCheckBox_->isChecked());
+  gui::settings::setNotifyRecognized(notifyRecognizedCheckBox_->isChecked());
   track::settings::setUpdateLibraryOnly(ui_->updateLibraryOnlyCheckBox->isChecked());
   track::settings::setDetectionEnabled(ui_->detectionEnabledCheckBox->isChecked());
 }

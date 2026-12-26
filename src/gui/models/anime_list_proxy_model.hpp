@@ -55,6 +55,8 @@ public:
   void setListStatusFilter(AnimeListStatusFilter filter);
   void setTextFilter(const QString& text);
   void setNsfwHidden(bool hidden);
+  // Shows anime whose next episode is available before others, regardless of the sort order
+  void setNewEpisodesOnTop(bool enabled);
 
   int secondarySortColumn() const;
   Qt::SortOrder secondarySortOrder() const;
@@ -70,6 +72,7 @@ private:
   std::partial_ordering compare(const QModelIndex& lhs, const QModelIndex& rhs, int column) const;
 
   AnimeListProxyModelFilter filter_;
+  bool newEpisodesOnTop_ = false;
   bool nsfwHidden_ = false;
   int secondarySortColumn_ = -1;
   Qt::SortOrder secondarySortOrder_ = Qt::AscendingOrder;
