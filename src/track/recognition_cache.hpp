@@ -35,6 +35,8 @@ class Cache final : public QObject {
   Q_DISABLE_COPY_MOVE(Cache)
 
 public:
+  static constexpr float kUserTitleWeight = 2.0f;
+
   explicit Cache(QObject* parent);
 
   bool empty() const;

@@ -74,4 +74,22 @@ bool isValidEpisodeNumber(const Episode& episode, const anime::Details& item) {
   return number <= item.episodeCount;
 }
 
+bool isValidSeason(const Episode& episode, const anime::Details& item) {
+  const int season = toInt(episode.element(anitomy::ElementKind::Season));
+  if (season < 2) return true;
+
+  // Long-running anime have a single entry, however releases divide them into seasons
+  if (item.episodeCount < 1) return true;
+
+  const auto isSameSeason = [season](const std::string& title) {
+    return std::ranges::any_of(anitomy::parse(title), [season](const anitomy::Element& element) {
+      return element.kind == anitomy::ElementKind::Season && toInt(element.value) == season;
+    });
+  };
+
+  return isSameSeason(item.titles.romaji) || isSameSeason(item.titles.english) ||
+         isSameSeason(item.titles.japanese) ||
+         std::ranges::any_of(item.titles.synonyms, isSameSeason);
+}
+
 }  // namespace track::recognition

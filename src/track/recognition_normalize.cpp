@@ -125,6 +125,9 @@ void normalizeSeasonNumbers(QString& str) {
       {"4", {"4th season", "season 4", "series 4", "s4"}},
       {"5", {"5th season", "season 5", "series 5", "s5"}},
       {"6", {"6th season", "season 6", "series 6", "s6"}},
+      {"7", {"7th season", "season 7", "series 7", "s7"}},
+      {"8", {"8th season", "season 8", "series 8", "s8"}},
+      {"9", {"9th season", "season 9", "series 9", "s9"}},
   };
 
   for (const auto& [after, list] : values) {

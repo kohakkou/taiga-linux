@@ -65,7 +65,7 @@ void Cache::add(const anime::Details& item) {
   // User-defined titles
   if (const auto* settings = anime::db()->settings(item.id)) {
     for (const auto& synonym : settings->synonyms) {
-      add(synonym, 2.0f);
+      add(synonym, kUserTitleWeight);
     }
   }
 

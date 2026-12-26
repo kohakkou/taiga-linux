@@ -30,5 +30,6 @@ namespace track::recognition {
 
 bool isValidEpisodeNumber(const Episode& episode, const anime::Details& item);
 bool isValidEpisodeType(const Episode& episode);
+bool isValidSeason(const Episode& episode, const anime::Details& item);
 
 }  // namespace track::recognition

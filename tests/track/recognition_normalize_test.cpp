@@ -40,6 +40,7 @@ private slots:
     QTest::newRow("ordinal number")       << u"Black Lagoon: The Second Barrage"_s << u"blacklagoon2ndbarrage"_s;
     QTest::newRow("season number")        << u"Shingeki no Kyojin Season 2"_s      << u"shingekinokyojin2"_s;
     QTest::newRow("ordinal season")       << u"Shingeki no Kyojin 3rd Season"_s    << u"shingekinokyojin3"_s;
+    QTest::newRow("late season")          << u"Boku no Hero Academia Season 7"_s   << u"bokunoheroacademia7"_s;
     QTest::newRow("ova")                  << u"Hellsing OAV"_s                     << u"hellsingova"_s;
     QTest::newRow("special")              << u"Clannad Special"_s                  << u"clannadsp"_s;
     QTest::newRow("tv")                   << u"Clannad (TV)"_s                     << u"clannad"_s;

@@ -60,6 +60,37 @@ private slots:
             .titles = {.romaji = "Title", .english = "English Title", .synonyms = {"Alt"}},
         },
         Anime{.id = 40, .episodeCount = 1, .titles = {.romaji = "Movie"}},
+        Anime{
+            .id = 50,
+            .episodeCount = 25,
+            .titles = {.romaji = "Re:Zero kara Hajimeru Isekai Seikatsu",
+                       .english = "Re:ZERO -Starting Life in Another World-",
+                       .synonyms = {"ReZero", "Re Zero"}},
+        },
+        Anime{
+            .id = 51,
+            .episodeCount = 13,
+            .titles = {.romaji = "Re:Zero kara Hajimeru Isekai Seikatsu 2nd Season",
+                       .english = "Re:ZERO -Starting Life in Another World- Season 2"},
+        },
+        Anime{
+            .id = 52,
+            .episodeCount = 12,
+            .titles = {.romaji = "Re:Zero kara Hajimeru Isekai Seikatsu 2nd Season Part 2",
+                       .english = "Re:ZERO -Starting Life in Another World- Season 2 Part 2"},
+        },
+        Anime{
+            .id = 54,
+            .episodeCount = 19,
+            .titles = {.romaji = "Re:Zero kara Hajimeru Isekai Seikatsu 4th Season",
+                       .english = "Re:ZERO -Starting Life in Another World- Season 4"},
+        },
+        Anime{
+            .id = 60,
+            .episodeCount = 13,
+            .titles = {.romaji = "Symphogear GX", .synonyms = {"Symphogear Season 3"}},
+        },
+        Anime{.id = 70, .titles = {.romaji = "Long Series"}},
     });
   }
 
@@ -73,6 +104,17 @@ private slots:
     QTest::newRow("movie without number") << "Movie.mkv" << 40;
     QTest::newRow("unknown title") << "Unknown - 01.mkv" << anime::kUnknownId;
     QTest::newRow("over count") << "Series - 30.mkv" << anime::kUnknownId;
+    QTest::newRow("first season") << "[Group] ReZero S1E12 - Episode Title.mkv" << 50;
+    QTest::newRow("season via other title")
+        << "[vools] ReZero S4E12 - Talking About What Awaits.mkv" << 54;
+    QTest::newRow("season with leading zero") << "ReZero.S04E12.1080p.mkv" << 54;
+    QTest::newRow("season in full title")
+        << "Re Zero kara Hajimeru Isekai Seikatsu S2 - 03.mkv" << 51;
+    QTest::newRow("season with part") << "ReZero Season 2 Part 2 - 03.mkv" << 52;
+    QTest::newRow("season not in database") << "ReZero S3E12.mkv" << anime::kUnknownId;
+    QTest::newRow("season with redirection") << "Series S2 - 15.mkv" << 20;
+    QTest::newRow("season with its own title") << "Symphogear GX S3E05.mkv" << 60;
+    QTest::newRow("season of long-running anime") << "Long Series S21E1085.mkv" << 70;
     QTest::newRow("opening") << "Series - NCOP.mkv" << anime::kUnknownId;
   }
 
@@ -110,6 +152,9 @@ private slots:
 
     anime::db()->updateSettings(anime::Settings{.id = 30, .synonyms = {"Custom Title"}});
     QCOMPARE(track::recognition::identify(episode), 30);
+
+    auto laterSeason = track::recognition::parse("Custom Title S2E01.mkv");
+    QCOMPARE(track::recognition::identify(laterSeason), 30);
   }
 
   void identifyPrefersUserSynonym() {
