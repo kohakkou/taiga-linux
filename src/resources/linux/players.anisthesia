@@ -1,0 +1,29 @@
+# Media players that are missing from the players.anisthesia file of Anisthesia,
+# which only has the ones that run on Windows. The format is the same.
+
+Celluloid
+	executables:
+		celluloid
+	strategies:
+		open_files
+
+################################################################################
+# Web browsers
+
+Chromium
+	executables:
+		chromium
+		chromium-browser
+	strategies:
+		ui_automation
+	type:
+		web_browser
+
+Vivaldi
+	executables:
+		vivaldi
+		vivaldi-bin
+	strategies:
+		ui_automation
+	type:
+		web_browser

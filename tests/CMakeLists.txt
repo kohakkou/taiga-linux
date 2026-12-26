@@ -67,6 +67,7 @@ taiga_add_test(gui/utils/format LIBS taiga-test-app)
 taiga_add_test(gui/utils/image_provider LIBS taiga-test-app)
 taiga_add_test(gui/utils/rating LIBS taiga-test-app)
 taiga_add_test(gui/utils/session LIBS taiga-test-app)
+taiga_add_test(gui/utils/theme LIBS taiga-test-app)
 taiga_add_test(media/anime_db LIBS taiga-media taiga-resources)
 taiga_add_test(media/anime_history LIBS taiga-media taiga-resources)
 taiga_add_test(media/anime_list_utils LIBS taiga-media)
@@ -117,6 +118,11 @@ taiga_add_test(track/torrent_client LIBS taiga-track taiga-resources)
 taiga_add_test(track/torrent_feed LIBS taiga-track taiga-resources)
 taiga_add_test(track/update_decision LIBS taiga-track)
 taiga_add_test(track/update_session LIBS taiga-track taiga-resources)
+
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+	taiga_add_test(gui/main/orange LIBS taiga-test-app)
+	taiga_add_test(track/media_platform_linux LIBS taiga-track)
+endif()
 
 # Plurals in text come from the English translation, which the app embeds
 qt_add_lrelease(

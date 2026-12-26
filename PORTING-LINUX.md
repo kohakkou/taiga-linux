@@ -133,9 +133,7 @@ Mudanças no Taiga (`src/track/media.cpp`):
   `setDesktopFileName` liga a janela no Wayland ao `.desktop`. O utf8proc não instala mais
   os próprios arquivos.
 - [x] Build Release testado.
-- Discord Flatpak/Snap, tema e `orange.cpp`: adiados (o Discord está desligado nas
-  configurações; no AppImage os widgets usam Fusion, mas claro/escuro, fontes e barra de título
-  seguem o sistema — testado no KDE).
+- Discord Flatpak/Snap, tema e `orange.cpp`: feitos depois, ver "Paridade com o Windows".
 - `install()` + `taiga.desktop` + ícone hicolor + metainfo AppStream.
 - Discord IPC: procurar sockets de Flatpak/Snap.
 - Decidir tema (estilo do sistema vs. Fusion + stylesheet).
@@ -163,7 +161,6 @@ Mudanças no Taiga (`src/track/media.cpp`):
   mpv + `mpv-mpris`, mesmo com uma aba do YouTube aberta (2026-12-07).
 - [x] A lista no AniList atualiza depois do `track.update.delay` (testado com conta real).
 - O build do Windows não foi compilado depois da refatoração (fora do escopo).
-- mpv só aparece com `mpv-mpris` instalado (ou depois da Fase 3, via `/proc`).
 
 - Backend MPRIS com QtDBus: listar `org.mpris.MediaPlayer2.*`, ler `Metadata` e
   `PlaybackStatus`, casar com entradas do `players.anisthesia`.
@@ -172,9 +169,37 @@ Mudanças no Taiga (`src/track/media.cpp`):
 - **Critério de pronto:** assistir episódio no mpv+mpv-mpris, VLC e Haruna → "Now playing"
   reconhece e atualiza a lista.
 
-### Fase 3 — `/proc` e X11
+### Fase 3 — `/proc`, KWin e X11
+
+**Status (2026-12-25):**
+- [x] `track/media_process_linux.cpp`: arquivos de vídeo/áudio abertos só para leitura, via
+  `/proc/<pid>/fd`. O mpv funciona sem `mpv-mpris`. Sem MPRIS não dá para saber se está pausado,
+  então ele conta como tocando. Navegadores continuam só com MPRIS.
+- [x] `track/media_window_linux.cpp`: título e foco das janelas. No KWin (Wayland ou X11), um
+  script carregado via D-Bus avisa a cada mudança (`track/kwin_tracker_linux.cpp`, descarregado ao
+  sair). Sem KWin, usa EWMH via libxcb, só no X11.
+- [x] "Pausar quando o player perde o foco" agora funciona. Se nenhuma janela puder ser associada
+  ao player, ele é considerado em foco, para não pausar para sempre.
+- [x] Testado com mpv em um KWin 6.8 virtual isolado (`--virtual`): Wayland, xcb com KWin e xcb sem
+  KWin no barramento (EWMH).
+- Não dá para fazer em outros compositores Wayland: não existe API genérica.
+- [ ] Testar na sessão real, com conta real, e com players em Flatpak e SMPlayer.
+
+Plano original:
 - `open_files` via `/proc/<pid>/fd` (no anisthesia).
 - `window_title` + foco via X11/XCB, só quando `QGuiApplication::platformName() == "xcb"`.
+
+### Paridade com o Windows (2026-12-25)
+
+- [x] Discord: procura também os sockets de Flatpak (Discord e Vesktop) e Snap.
+- [x] Estilo: Fusion + stylesheet por padrão, como no Windows. "System" continua disponível em
+  Configurações > Avançado.
+- [x] Claro/escuro: no Linux o Qt ignora `setColorScheme()`, então a opção não fazia nada. Quando o
+  sistema não obedece, o Taiga aplica a própria paleta.
+- [x] `orange.cpp`: toca um WAV com `pw-play`, `paplay` ou `aplay`.
+- [x] Celluloid, Chromium e Vivaldi em `src/resources/linux/players.anisthesia`.
+- Diferenças que ficam: Mica (só existe no Windows 11) e o ícone monocromático da bandeja (de
+  propósito).
 
 ### Fase 4 — Empacotamento e CI
 
@@ -221,8 +246,8 @@ oficial.
 - **Upstream ativo:** o v2 está em desenvolvimento no `erengy/taiga`. Manter as mudanças
   pequenas e isoladas (arquivos `*_linux`, `#ifdef`) só para conseguir puxar as atualizações dele
   até a troca pela versão oficial.
-- **Wayland:** sem título de janela nem foco genérico. MPRIS contorna quase tudo.
-- **mpv** só tem MPRIS com o plugin `mpv-mpris`; sem ele, depende de `/proc` (funciona) +
-  título (só X11).
+- **Wayland:** sem título de janela nem foco genérico, exceto no KDE (script do KWin). MPRIS e
+  `/proc` contornam quase tudo.
+- **mpv** só tem MPRIS com o plugin `mpv-mpris`; sem ele, depende de `/proc` (funciona).
 - **Navegadores:** MPRIS dá título da mídia, nem sempre URL. O reconhecimento de streaming
   vai depender do parser de título, como hoje no Windows.

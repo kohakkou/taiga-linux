@@ -216,7 +216,7 @@ bool Detection::isMediaIdentified() const {
 }
 
 bool Detection::isPlayerFocused() const {
-  return platform::isPlayerFocused(currentPlayerId_);
+  return currentPlayer_ && platform::isPlayerFocused(currentPlayerId_, *currentPlayer_);
 }
 
 void Detection::setCurrentEpisodeAnimeId(int animeId) {

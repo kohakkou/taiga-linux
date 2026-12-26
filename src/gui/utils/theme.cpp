@@ -19,6 +19,7 @@
 #include "theme.hpp"
 
 #include <QApplication>
+#include <QPalette>
 #include <QRegularExpression>
 #include <QStyle>
 #include <QStyleHints>
@@ -71,6 +72,43 @@ const ThemeColors kLightColors{
     .success = QColor(0x43, 0xa0, 0x47),  // Green 600
     .warning = QColor(0xfb, 0x8c, 0x00),  // Orange 600
 };
+
+#ifndef Q_OS_WINDOWS
+// Same colors as the palettes of the Fusion style, which Qt only provides for the
+// current color scheme of the system.
+QPalette fusionPalette(const Qt::ColorScheme scheme) {
+  const bool isDark = scheme == Qt::ColorScheme::Dark;
+
+  const QColor window = isDark ? QColor(50, 50, 50) : QColor(239, 239, 239);
+  const QColor text = isDark ? QColor(240, 240, 240) : QColor(Qt::black);
+  const QColor base = isDark ? window.darker(140) : QColor(Qt::white);
+  const QColor disabledText = isDark ? QColor(130, 130, 130) : QColor(190, 190, 190);
+  const QColor highlight{48, 140, 198};
+  const QColor mid = window.darker(130);
+  const QColor dark = window.darker(150);
+
+  QPalette palette{text, window, window.lighter(150), dark, mid, text, base};
+  palette.setColor(QPalette::Midlight, mid.lighter(110));
+  palette.setColor(QPalette::Shadow, dark.darker(135));
+  palette.setColor(QPalette::AlternateBase, isDark ? base.lighter(110) : base.darker(103));
+  palette.setColor(QPalette::BrightText, Qt::white);
+  palette.setColor(QPalette::ButtonText, text);
+  palette.setColor(QPalette::Highlight, highlight);
+  palette.setColor(QPalette::HighlightedText, isDark ? text : QColor(Qt::white));
+  palette.setColor(QPalette::Accent, highlight);
+  palette.setColor(QPalette::Link, isDark ? highlight : QColor(Qt::blue));
+  palette.setColor(QPalette::ToolTipBase, isDark ? window : QColor(255, 255, 220));
+  palette.setColor(QPalette::ToolTipText, text);
+  palette.setColor(QPalette::PlaceholderText, QColor(text.red(), text.green(), text.blue(), 128));
+
+  for (const auto role : {QPalette::WindowText, QPalette::Text, QPalette::ButtonText}) {
+    palette.setColor(QPalette::Disabled, role, disabledText);
+  }
+  palette.setColor(QPalette::Disabled, QPalette::Highlight, QColor(145, 145, 145));
+
+  return palette;
+}
+#endif
 
 QString toStylesheetColor(const QColor& color) {
   return u"rgba(%1, %2, %3, %4)"_s.arg(color.red())
@@ -130,11 +168,6 @@ const QIcon& Theme::getIcon(const QString& key, const QString& extension, bool u
 }
 
 void Theme::initStyle() {
-  qApp->styleHints()->setColorScheme(gui::settings::colorScheme());
-  taiga::settingsStore()->observe(this, {gui::settings::kColorScheme}, [] {
-    qApp->styleHints()->setColorScheme(gui::settings::colorScheme());
-  });
-
   const auto style = QString::fromStdString(gui::settings::style());
   if (style.compare(gui::settings::kStyleSystem, Qt::CaseInsensitive) != 0) {
     qApp->setStyle(style);
@@ -144,14 +177,16 @@ void Theme::initStyle() {
   // QStyleSheetStyle, whose name() is empty.
   isFusion_ = qApp->style()->name().compare("fusion", Qt::CaseInsensitive) == 0;
 
-#ifdef Q_OS_WINDOWS
   if (style.compare("fusion", Qt::CaseInsensitive) == 0) {
-    applyStylesheet();
-    connect(
-        qApp->styleHints(), &QStyleHints::colorSchemeChanged, this, [this]() { applyStylesheet(); },
-        Qt::QueuedConnection);
+    hasStylesheet_ = true;
   }
-#endif
+
+  applyColorScheme();
+  taiga::settingsStore()->observe(this, {gui::settings::kColorScheme},
+                                  [this] { applyColorScheme(); });
+  connect(
+      qApp->styleHints(), &QStyleHints::colorSchemeChanged, this, [this] { applyColorScheme(); },
+      Qt::QueuedConnection);
 }
 
 bool Theme::isFusion() const {
@@ -159,7 +194,28 @@ bool Theme::isFusion() const {
 }
 
 bool Theme::isDark() const {
+#ifdef Q_OS_WINDOWS
   return qApp->styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+#else
+  // Style hints don't know about our own palette, and the scheme of some desktops
+  const auto palette = QApplication::palette();
+  return palette.window().color().lightness() < palette.windowText().color().lightness();
+#endif
+}
+
+void Theme::applyColorScheme() const {
+  const auto scheme = gui::settings::colorScheme();
+  qApp->styleHints()->setColorScheme(scheme);
+
+#ifndef Q_OS_WINDOWS
+  // Most desktops don't let applications override the color scheme of the system,
+  // in which case the call above does nothing.
+  const bool isApplied =
+      scheme == Qt::ColorScheme::Unknown || qApp->styleHints()->colorScheme() == scheme;
+  QApplication::setPalette(isApplied ? QPalette{} : fusionPalette(scheme));
+#endif
+
+  if (hasStylesheet_) applyStylesheet();
 }
 
 void Theme::applyStylesheet() const {

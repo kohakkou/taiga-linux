@@ -62,10 +62,12 @@ public:
   static QColor successColor();
 
 private:
+  void applyColorScheme() const;
   void applyStylesheet() const;
   QString readStylesheet(const QString& name) const;
 
   QHash<QString, QIcon> icons_;
+  bool hasStylesheet_ = false;
   bool isFusion_ = false;
 };
 

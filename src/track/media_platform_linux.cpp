@@ -16,20 +16,18 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-// Media player detection via MPRIS:
-// https://specifications.freedesktop.org/mpris-spec/latest/
+// Media player detection. Players are matched against the executables listed in
+// players.anisthesia. What they are playing comes from:
 //
-// Players are matched against the executables listed in players.anisthesia,
-// using the process that owns the MPRIS bus name. The strategies listed there
-// (window_title, open_files, ui_automation) are Windows-specific and ignored.
+// - MPRIS, which is the only source that knows whether media is paused:
+//   https://specifications.freedesktop.org/mpris-spec/latest/
+// - open files and window titles, for players that don't support MPRIS (e.g. mpv
+//   without a plugin), using the strategies listed in players.anisthesia.
 
 #include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
-#include <QFile>
-#include <QFileInfo>
-#include <QRegularExpression>
 #include <QStringList>
 #include <QUrl>
 #include <QVariantMap>
@@ -37,11 +35,14 @@
 #include <chrono>
 #include <limits>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "base/string.hpp"
-#include "media_platform.hpp"
+#include "track/media_platform.hpp"
+#include "track/media_process_linux.hpp"
+#include "track/media_window_linux.hpp"
 
 namespace track::media::platform {
 
@@ -52,65 +53,58 @@ const auto kMprisPath = u"/org/mpris/MediaPlayer2"_s;
 const auto kPlayerInterface = u"org.mpris.MediaPlayer2.Player"_s;
 const auto kPropertiesInterface = u"org.freedesktop.DBus.Properties"_s;
 
+// Identifies players that were not found via MPRIS
+const std::string kProcessIdPrefix = "pid:";
+
 // Polling happens on the GUI thread, so an unresponsive player must not block
 // it for the default D-Bus timeout of 25 seconds.
 constexpr int kTimeoutMs = 500;
 
-// Same semantics as anisthesia: patterns that start with "^" are regular
-// expressions that must match the whole string, others are compared without
-// regard to case.
-bool matchesPattern(const std::string& pattern, const QString& str) {
-  if (pattern.empty() || str.isEmpty()) return false;
-
-  const auto qpattern = QString::fromStdString(pattern);
-
-  if (pattern.front() == '^') {
-    const QRegularExpression regex{QRegularExpression::anchoredPattern(qpattern)};
-    return regex.match(str).hasMatch();
-  }
-
-  return qpattern.compare(str, Qt::CaseInsensitive) == 0;
+// Process that owns an MPRIS bus name. Sandboxed players (e.g. Flatpak) are
+// connected via a D-Bus proxy, which is a different process.
+qint64 getServiceProcessId(const QDBusConnection& bus, const QString& service) {
+  const auto reply = bus.interface()->servicePid(service);
+  return reply.isValid() ? reply.value() : 0;
 }
 
-// Names that can identify the player that owns an MPRIS bus name:
-// - the executable of the owning process (e.g. "/usr/bin/mpv" -> "mpv"),
-// - its command name, which is what launchers and wrappers usually preserve,
-// - the first part of the bus name (e.g. "org.mpris.MediaPlayer2.brave.instance1"
-//   -> "brave"), which works for sandboxed players (e.g. Flatpak), whose
-//   connection is owned by a D-Bus proxy process instead.
-QStringList getPlayerNames(const QDBusConnection& bus, const QString& service) {
+// Adds the parts of the bus name that can identify a player, which works for
+// sandboxed ones: the first (e.g. "org.mpris.MediaPlayer2.brave.instance1" ->
+// "brave") and the last (e.g. "org.mpris.MediaPlayer2.io.github.celluloid_player.Celluloid"
+// -> "Celluloid").
+QStringList getPlayerNames(const QString& service, const qint64 processId) {
   QStringList names;
+  if (processId > 0) names = getProcessNames(processId);
 
-  if (const auto reply = bus.interface()->servicePid(service); reply.isValid()) {
-    const auto pid = reply.value();
-
-    const auto exe = QFileInfo{u"/proc/%1/exe"_s.arg(pid)}.symLinkTarget();
-    if (!exe.isEmpty()) names.append(QFileInfo{exe}.fileName());
-
-    QFile comm{u"/proc/%1/comm"_s.arg(pid)};
-    if (comm.open(QIODevice::ReadOnly)) {
-      names.append(QString::fromUtf8(comm.readAll()).trimmed());
-    }
-  }
-
-  names.append(service.sliced(kMprisPrefix.size()).section(u'.', 0, 0));
-
-  names.removeAll(QString{});
-  names.removeDuplicates();
+  const auto name = service.sliced(kMprisPrefix.size());
+  names.append(name.section(u'.', 0, 0));
+  names.append(name.section(u'.', -1));
 
   return names;
 }
 
 const anisthesia::Player* findPlayer(const std::vector<anisthesia::Player>& players,
                                      const QStringList& names) {
-  for (const auto& player : players) {
-    for (const auto& pattern : player.executables) {
-      for (const auto& name : names) {
-        if (matchesPattern(pattern, name)) return &player;
-      }
-    }
+  const auto it = std::ranges::find_if(
+      players, [&names](const auto& player) { return matchesPlayer(player, names); });
+  return it != players.end() ? &*it : nullptr;
+}
+
+bool hasStrategy(const anisthesia::Player& player, const anisthesia::Strategy strategy) {
+  return std::ranges::contains(player.strategies, strategy);
+}
+
+bool hasFile(const anisthesia::Media& media) {
+  return std::ranges::contains(media.information, anisthesia::MediaInfoType::File,
+                               &anisthesia::MediaInfo::type);
+}
+
+void addOpenFiles(anisthesia::Media& media, const qint64 processId) {
+  for (auto& file : getOpenMediaFiles(processId)) {
+    media.information.push_back({
+        .type = anisthesia::MediaInfoType::File,
+        .value = std::move(file),
+    });
   }
-  return nullptr;
 }
 
 std::optional<QVariantMap> getPlayerProperties(const QDBusConnection& bus, const QString& service) {
@@ -188,31 +182,33 @@ anisthesia::Media parseMedia(const QVariantMap& properties) {
   return media;
 }
 
-}  // namespace
+// Returns the processes of the players that were found, including stopped ones.
+std::set<qint64> findMprisPlayers(const std::vector<anisthesia::Player>& players,
+                                  std::vector<PlayerWindow>& windows) {
+  std::set<qint64> processIds;
 
-bool isSupported() {
-  return QDBusConnection::sessionBus().isConnected();
-}
-
-bool getPlayerWindows(const std::vector<anisthesia::Player>& players,
-                      std::vector<PlayerWindow>& windows) {
   const auto bus = QDBusConnection::sessionBus();
-  if (!bus.isConnected()) return false;
+  if (!bus.isConnected()) return processIds;
 
   const auto services = bus.interface()->registeredServiceNames();
-  if (!services.isValid()) return false;
+  if (!services.isValid()) return processIds;
 
   for (const auto& service : services.value()) {
     if (!service.startsWith(kMprisPrefix)) continue;
 
-    const auto* player = findPlayer(players, getPlayerNames(bus, service));
+    const auto processId = getServiceProcessId(bus, service);
+    const auto* player = findPlayer(players, getPlayerNames(service, processId));
     if (!player) continue;
 
     const auto properties = getPlayerProperties(bus, service);
     if (!properties) continue;
+    processIds.insert(processId);
 
     auto media = parseMedia(*properties);
     if (media.state == anisthesia::MediaState::Stopped) continue;
+    if (!hasFile(media) && hasStrategy(*player, anisthesia::Strategy::OpenFiles)) {
+      addOpenFiles(media, processId);
+    }
     if (media.information.empty()) continue;
 
     windows.push_back({
@@ -222,12 +218,77 @@ bool getPlayerWindows(const std::vector<anisthesia::Player>& players,
     });
   }
 
+  return processIds;
+}
+
+void findOtherPlayers(const std::vector<anisthesia::Player>& players,
+                      const std::set<qint64>& mprisProcessIds, std::vector<PlayerWindow>& windows) {
+  const auto desktopWindows = getDesktopWindows();
+
+  for (const auto& process : getProcesses()) {
+    if (mprisProcessIds.contains(process.id)) continue;
+
+    const auto* player = findPlayer(players, process.names);
+    if (!player) continue;
+    // Browsers support MPRIS whenever a page has media, so the title of any other
+    // page is not what we're looking for
+    if (player->type == anisthesia::PlayerType::WebBrowser) continue;
+
+    anisthesia::Media media{.duration = {}, .position = {}, .information = {}};
+
+    if (hasStrategy(*player, anisthesia::Strategy::OpenFiles)) {
+      addOpenFiles(media, process.id);
+      // There is no way to tell if it's paused. Assume that it isn't, so that it
+      // doesn't lose to a browser playing something else in the background.
+      if (hasFile(media)) media.state = anisthesia::MediaState::Playing;
+    }
+
+    if (desktopWindows && hasStrategy(*player, anisthesia::Strategy::WindowTitle)) {
+      for (const auto& window : *desktopWindows) {
+        if (window.processId != process.id) continue;
+        auto title = applyWindowTitleFormat(player->window_title_format, window.title);
+        if (title.empty()) continue;
+        media.information.push_back({
+            .type = anisthesia::MediaInfoType::Unknown,
+            .value = std::move(title),
+        });
+      }
+    }
+
+    if (media.information.empty()) continue;
+
+    windows.push_back({
+        .player = *player,
+        .id = kProcessIdPrefix + std::to_string(process.id),
+        .media = std::move(media),
+    });
+  }
+}
+
+}  // namespace
+
+bool isSupported() {
+  return true;
+}
+
+bool getPlayerWindows(const std::vector<anisthesia::Player>& players,
+                      std::vector<PlayerWindow>& windows) {
+  const auto mprisProcessIds = findMprisPlayers(players, windows);
+  findOtherPlayers(players, mprisProcessIds, windows);
+
   return !windows.empty();
 }
 
-bool isPlayerFocused(const std::string&) {
-  // There is no generic way to tell which window has focus on Wayland.
-  return true;
+bool isPlayerFocused(const std::string& id, const anisthesia::Player& player) {
+  const auto windows = getDesktopWindows();
+  if (!windows) return true;
+
+  const auto processId =
+      id.starts_with(kProcessIdPrefix)
+          ? std::stoll(id.substr(kProcessIdPrefix.size()))
+          : getServiceProcessId(QDBusConnection::sessionBus(), QString::fromStdString(id));
+
+  return isPlayerActive(*windows, player, processId);
 }
 
 }  // namespace track::media::platform

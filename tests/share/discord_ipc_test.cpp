@@ -18,8 +18,11 @@
 
 #include "share/discord_ipc.hpp"
 
+#include <QDir>
 #include <QJsonObject>
+#include <QScopeGuard>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QUuid>
 #include <chrono>
@@ -66,6 +69,32 @@ private slots:
     QTRY_COMPARE(discord.frames().size(), 1);
     QCOMPARE(discord.frames()[0].opcode, Opcode::Handshake);
   }
+
+#ifndef Q_OS_WINDOWS
+  void sandboxedDiscord_data() {
+    QTest::addColumn<QString>("folder");
+    QTest::newRow("Flatpak") << u"app/com.discordapp.Discord"_s;
+    QTest::newRow("Vesktop") << u"app/dev.vencord.Vesktop"_s;
+    QTest::newRow("Snap") << u"snap.discord"_s;
+  }
+
+  void sandboxedDiscord() {
+    QFETCH(const QString, folder);
+
+    const QTemporaryDir dir;
+    QVERIFY(QDir{dir.path()}.mkpath(folder));
+    const auto previousDir = qgetenv("XDG_RUNTIME_DIR");
+    qputenv("XDG_RUNTIME_DIR", dir.path().toUtf8());
+    const auto restore = qScopeGuard([&] { qputenv("XDG_RUNTIME_DIR", previousDir); });
+
+    // The prefix is short, because paths of sockets are limited to 107 characters
+    const FakeDiscord discord{u"%1/%2/ipc-1"_s.arg(dir.path(), folder)};
+    QVERIFY(discord.isListening());
+    Client client{u"123"_s, nullptr, u"ipc-"_s, 50ms};
+    client.open();
+    QTRY_COMPARE(discord.frames().size(), 1);
+  }
+#endif
 
   void retriesUntilDiscordIsRunning() {
     Client client{u"123"_s, nullptr, prefix_, 50ms};

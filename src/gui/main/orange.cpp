@@ -18,11 +18,20 @@
 
 #include "orange.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
 #ifdef Q_OS_WINDOWS
 #include <windows.h>
+#else
+#include <QProcess>
+#include <QStandardPaths>
+#include <QTemporaryFile>
+#include <QtEndian>
+#include <numbers>
+
+#include "base/string.hpp"
 #endif
 
 namespace {
@@ -49,6 +58,50 @@ constexpr float getDuration(const float duration) {
   return 1600 * duration;
 };
 
+#ifndef Q_OS_WINDOWS
+// Returns the notes as a WAV file (16-bit mono), since there is no equivalent of Beep.
+QByteArray getWave() {
+  constexpr int kSampleRate = 44100;
+  constexpr int kFadeSamples = 200;  // avoids clicks between notes
+  constexpr float kVolume = 0.2f;
+
+  QByteArray samples;
+  for (const auto& [note, duration] : kNotes) {
+    const auto count = static_cast<int>(kSampleRate * getDuration(duration) / 1000);
+    const auto step = 2 * std::numbers::pi_v<float> * getFrequency(note) / kSampleRate;
+    for (int i = 0; i < count; ++i) {
+      const auto fade = std::min({1.0f, static_cast<float>(i) / kFadeSamples,
+                                  static_cast<float>(count - i) / kFadeSamples});
+      const auto value = std::sin(step * static_cast<float>(i)) * kVolume * fade;
+      const auto sample = qToLittleEndian(static_cast<qint16>(value * 32767));
+      samples.append(reinterpret_cast<const char*>(&sample), sizeof(sample));
+    }
+  }
+
+  const auto number = [](const auto value) {
+    const auto data = qToLittleEndian(value);
+    return QByteArray{reinterpret_cast<const char*>(&data), sizeof(data)};
+  };
+  const auto size = static_cast<quint32>(samples.size());
+
+  QByteArray header;
+  header += "RIFF" + number(size + 36) + "WAVE";
+  header += "fmt " + number(quint32{16}) + number(quint16{1}) + number(quint16{1}) +
+            number(quint32{kSampleRate}) + number(quint32{kSampleRate * 2}) + number(quint16{2}) +
+            number(quint16{16});
+  header += "data" + number(size);
+  return header + samples;
+}
+
+// Command-line players of PipeWire, PulseAudio and ALSA
+QString findAudioPlayer() {
+  for (const auto& name : {u"pw-play"_s, u"paplay"_s, u"aplay"_s}) {
+    if (const auto path = QStandardPaths::findExecutable(name); !path.isEmpty()) return path;
+  }
+  return {};
+}
+#endif
+
 }  // namespace
 
 namespace gui {
@@ -61,12 +114,28 @@ Orange::~Orange() {
 }
 
 void Orange::run() {
+#ifdef Q_OS_WINDOWS
   for (const auto& [note, duration] : kNotes) {
     if (isInterruptionRequested()) break;
-#ifdef Q_OS_WINDOWS
     ::Beep(static_cast<DWORD>(getFrequency(note)), static_cast<DWORD>(getDuration(duration)));
-#endif
   }
+#else
+  const auto player = findAudioPlayer();
+  if (player.isEmpty()) return;
+
+  QTemporaryFile file;
+  if (!file.open()) return;
+  file.write(getWave());
+  file.close();
+
+  QProcess process;
+  process.start(player, {file.fileName()});
+  while (!process.waitForFinished(100) && process.state() != QProcess::NotRunning) {
+    if (!isInterruptionRequested()) continue;
+    process.kill();
+    process.waitForFinished();
+  }
+#endif
 }
 
 }  // namespace gui

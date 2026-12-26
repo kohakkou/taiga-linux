@@ -33,7 +33,7 @@ namespace track::media {
 struct PlayerWindow {
   anisthesia::Player player;
   // Opaque identifier used to keep following the same player between polls
-  // (a window handle on Windows, an MPRIS bus name on Linux)
+  // (a window handle on Windows, an MPRIS bus name or a process ID on Linux)
   std::string id;
   anisthesia::Media media;
 };

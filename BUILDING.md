@@ -13,6 +13,7 @@
 
   Older standard libraries lack C++23 features the code uses.
 - Qt 6 with the Qt Image Formats module (`qtimageformats`). The minimum version and the required modules are in `cmake/QtSetup.cmake`.
+- On Linux, also Qt D-Bus, pkg-config and the libxcb headers (`libxcb` on Arch, `libxcb-devel` on Fedora, `libxcb1-dev` on Debian).
 
 ## Getting the source
 

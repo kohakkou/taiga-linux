@@ -48,7 +48,15 @@ bool parsePlayersData(std::vector<Player>& players) {
   }
 
   // @TODO: Allow user to override via file in data directory
-  return anisthesia::ParsePlayersData(file.toStdString(), players);
+  if (!anisthesia::ParsePlayersData(file.toStdString(), players)) return false;
+
+#ifdef Q_OS_LINUX
+  // Players that only exist on Linux, or have a different name there
+  const auto linuxFile = base::readFile(":/players_linux.anisthesia");
+  return anisthesia::ParsePlayersData(linuxFile.toStdString(), players);
+#else
+  return true;
+#endif
 }
 
 std::vector<Player> getEnabledPlayers(const std::vector<Player>& players,

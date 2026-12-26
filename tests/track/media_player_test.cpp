@@ -46,6 +46,21 @@ private slots:
         players, [](const Player& player) { return player.type == PlayerType::WebBrowser; }));
   }
 
+#ifdef Q_OS_LINUX
+  void linuxPlayers() {
+    std::vector<Player> players;
+    QVERIFY(track::media::parsePlayersData(players));
+
+    const auto player = std::ranges::find(players, "Celluloid", &Player::name);
+    QVERIFY(player != players.end());
+    QCOMPARE(player->executables, std::vector<std::string>{"celluloid"});
+
+    const auto browser = std::ranges::find(players, "Chromium", &Player::name);
+    QVERIFY(browser != players.end());
+    QCOMPARE(browser->type, PlayerType::WebBrowser);
+  }
+#endif
+
   void getEnabledPlayers() {
     std::vector<Player> players(3);
     players[0].name = "mpv";

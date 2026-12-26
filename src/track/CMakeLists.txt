@@ -47,8 +47,18 @@ target_sources(taiga-track PRIVATE
 if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
 	target_sources(taiga-track PRIVATE media_platform_windows.cpp)
 elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
-	target_sources(taiga-track PRIVATE media_platform_linux.cpp)
-	target_link_libraries(taiga-track PRIVATE Qt6::DBus)
+	find_package(PkgConfig REQUIRED)
+	pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb)
+	target_sources(taiga-track PRIVATE
+		kwin_tracker_linux.cpp
+		kwin_tracker_linux.hpp
+		media_platform_linux.cpp
+		media_process_linux.cpp
+		media_process_linux.hpp
+		media_window_linux.cpp
+		media_window_linux.hpp
+	)
+	target_link_libraries(taiga-track PRIVATE PkgConfig::XCB Qt6::DBus)
 else()
 	target_sources(taiga-track PRIVATE media_platform_other.cpp)
 endif()

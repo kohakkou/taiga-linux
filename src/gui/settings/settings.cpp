@@ -45,13 +45,8 @@ bool startInTray() {
 }
 
 std::string style() {
-#ifdef Q_OS_WINDOWS
-  // Fusion is more consistent than the Windows 11 style.
-  const auto defaultStyle = u"fusion"_s;
-#else
-  const auto defaultStyle = QString{kStyleSystem};
-#endif
-  return taiga::settingsStore()->value(kStyle, defaultStyle).toString().toStdString();
+  // Fusion looks the same everywhere, and is the only style that our stylesheet supports.
+  return taiga::settingsStore()->value(kStyle, u"fusion"_s).toString().toStdString();
 }
 
 void setCloseToTray(const bool enabled) {

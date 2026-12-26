@@ -25,6 +25,7 @@
 #include <QUuid>
 #include <QtEndian>
 #include <algorithm>
+#include <array>
 #include <utility>
 
 #include "base/log.hpp"
@@ -39,6 +40,25 @@ constexpr int kHeaderSize = 8;    // opcode + length, both 32-bit little-endian
 constexpr int kInvalidClientId = 4000;
 constexpr qint32 kMaxFrameSize = 1024 * 1024;
 constexpr std::chrono::milliseconds kMaxRetryInterval = std::chrono::minutes{1};
+
+#ifdef Q_OS_WINDOWS
+constexpr std::array kSocketFolders{""_L1};
+#else
+// Sandboxed apps have their own folders inside the runtime directory
+constexpr std::array kSocketFolders{
+    ""_L1,
+    "app/com.discordapp.Discord/"_L1,  // Flatpak
+    "app/dev.vencord.Vesktop/"_L1,     // Flatpak
+    "snap.discord/"_L1,                // Snap
+};
+
+QString runtimeDirectory() {
+  for (const auto variable : {"XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"}) {
+    if (const auto dir = qEnvironmentVariable(variable); !dir.isEmpty()) return dir;
+  }
+  return u"/tmp"_s;
+}
+#endif
 
 }  // namespace
 
@@ -57,7 +77,7 @@ Client::Client(QString clientId, QObject* parent, QString socketPrefix,
 
   handshakeTimer_->setSingleShot(true);
   handshakeTimer_->setInterval(handshakeTimeout);
-  connect(handshakeTimer_, &QTimer::timeout, this, [this]() {
+  connect(handshakeTimer_, &QTimer::timeout, this, [this] {
     if (state_ == State::Handshaking) abortConnection(u"no response to handshake"_s);
   });
 
@@ -106,17 +126,12 @@ void Client::sendCommand(const QString& command, const QJsonObject& args) {
 }
 
 QString Client::socketName(int index) const {
-  const auto name = u"%1%2"_s.arg(socketPrefix_).arg(index);
+  const auto name = u"%1%2"_s.arg(socketPrefix_).arg(index % kSocketCount);
 
 #ifdef Q_OS_WINDOWS
   return name;  // QLocalSocket prepends `\\.\pipe\`
 #else
-  for (const auto variable : {"XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"}) {
-    if (const auto dir = qEnvironmentVariable(variable); !dir.isEmpty()) {
-      return u"%1/%2"_s.arg(dir, name);
-    }
-  }
-  return u"/tmp/%1"_s.arg(name);
+  return u"%1/%2%3"_s.arg(runtimeDirectory(), kSocketFolders[index / kSocketCount], name);
 #endif
 }
 
@@ -131,7 +146,7 @@ void Client::connectToDiscord() {
 void Client::tryNextSocket() {
   if (state_ != State::Connecting) return;
 
-  if (++socketIndex_ < kSocketCount) {
+  if (++socketIndex_ < kSocketCount * static_cast<int>(kSocketFolders.size())) {
     socket_->connectToServer(socketName(socketIndex_));
   } else {
     state_ = State::Disconnected;

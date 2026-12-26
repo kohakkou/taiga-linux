@@ -70,7 +70,7 @@ bool getPlayerWindows(const std::vector<anisthesia::Player>& players,
   return !windows.empty();
 }
 
-bool isPlayerFocused(const std::string& id) {
+bool isPlayerFocused(const std::string& id, const anisthesia::Player&) {
   return !id.empty() && id == toId(GetForegroundWindow());
 }
 

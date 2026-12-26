@@ -38,6 +38,6 @@ bool getPlayerWindows(const std::vector<anisthesia::Player>& players,
 
 // Returns true if the player identified by `id` has focus, or if there is no
 // way to tell.
-bool isPlayerFocused(const std::string& id);
+bool isPlayerFocused(const std::string& id, const anisthesia::Player& player);
 
 }  // namespace track::media::platform

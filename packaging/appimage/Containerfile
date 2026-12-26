@@ -14,7 +14,7 @@
 FROM docker.io/library/almalinux:9
 
 # Besides the toolchain (and libglvnd-devel, for the OpenGL headers that
-# Qt6Gui requires at configure time), this installs the libraries that Qt and its plugins
+# Qt6Gui requires at configure time, and libxcb-devel, to follow windows on X11), this installs the libraries that Qt and its plugins
 # load at runtime (from dbus-libs on), so that linuxdeploy can bundle the ones
 # that are not expected to exist on every system.
 RUN dnf -y install dnf-plugins-core epel-release \
@@ -27,6 +27,7 @@ RUN dnf -y install dnf-plugins-core epel-release \
       gcc-toolset-16-gcc-c++ \
       git \
       libglvnd-devel \
+      libxcb-devel \
       ninja-build \
       python3-pip \
       dbus-libs \

@@ -30,7 +30,7 @@ bool getPlayerWindows(const std::vector<anisthesia::Player>&, std::vector<Player
   return false;
 }
 
-bool isPlayerFocused(const std::string&) {
+bool isPlayerFocused(const std::string&, const anisthesia::Player&) {
   return true;
 }
 
